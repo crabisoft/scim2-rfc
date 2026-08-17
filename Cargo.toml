@@ -1,0 +1,36 @@
+[package]
+name = "scim2-rfc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "SCIM 2.0 (RFC 7643, RFC 7644) resources, filters and PATCH engine"
+license = "Apache-2.0"
+readme = "README.md"
+keywords = ["scim", "provisioning", "identity", "rfc7644"]
+categories = ["authentication", "web-programming"]
+include = ["src/**", "README.md", "CHANGELOG.md", "LICENSE"]
+publish = false
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+mod_module_files = "warn"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+doc_markdown = "warn"
+
+[lints.rustdoc]
+missing_crate_level_docs = "warn"
+unescaped_backticks = "warn"
