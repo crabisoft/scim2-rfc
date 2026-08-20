@@ -2,7 +2,9 @@
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    /// The filter does not follow the grammar of RFC 7644 §3.4.2.2.
+    /// The filter does not follow the grammar of [RFC 7644 §3.4.2.2].
+    ///
+    /// [RFC 7644 §3.4.2.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2.2
     #[error("invalid filter: {0}")]
     InvalidFilter(String),
     /// No resource has this identifier.
@@ -11,13 +13,17 @@ pub enum Error {
     /// A unique attribute already has this value.
     #[error("value already in use: {0}")]
     UniquenessConflict(String),
-    /// The PATCH request body does not follow RFC 7644 §3.5.2.
+    /// The PATCH request body does not follow [RFC 7644 §3.5.2].
+    ///
+    /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
     #[error("invalid patch request: {0}")]
     InvalidPatch(String),
     /// A PATCH path or selector yields no value to operate on.
     #[error("no target for patch path: {0}")]
     NoTarget(String),
-    /// The PATCH `path` does not follow the PATH rule of RFC 7644 §3.5.2 (Figure 7).
+    /// The PATCH `path` does not follow the PATH rule of [RFC 7644 §3.5.2] (Figure 7).
+    ///
+    /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
     #[error("invalid attribute path: {0}")]
     InvalidPath(String),
     /// A required value is missing, or a value is not compatible with the operation, the attribute type or the resource schema.
@@ -33,7 +39,9 @@ pub enum Error {
 
 const ERROR_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:Error";
 
-/// The body of a SCIM error response (RFC 7644 §3.12).
+/// The body of a SCIM error response ([RFC 7644 §3.12]).
+///
+/// [RFC 7644 §3.12]: https://www.rfc-editor.org/rfc/rfc7644#section-3.12
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScimErrorResponse {
@@ -80,7 +88,9 @@ fn serialize_status<S: serde::Serializer>(status: &u16, serializer: S) -> Result
     serializer.collect_str(status)
 }
 
-/// A SCIM detail error keyword (RFC 7644 §3.12).
+/// A SCIM detail error keyword ([RFC 7644 §3.12]).
+///
+/// [RFC 7644 §3.12]: https://www.rfc-editor.org/rfc/rfc7644#section-3.12
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
