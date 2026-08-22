@@ -63,10 +63,3 @@ fn hides_backend_failure_details_from_the_client() {
         Some(&serde_json::json!("internal server error"))
     );
 }
-
-#[test]
-fn can_cross_threads() {
-    fn assert_send_sync<T: Send + Sync + 'static>() {}
-
-    assert_send_sync::<Error>();
-}

@@ -32,6 +32,7 @@ pub use x509_certificate::X509Certificate;
 /// [RFC 7643 §4.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ScimUser {
     /// The identifier that the service provider assigns to the user.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -185,6 +186,7 @@ redacted_debug!(ScimUser {
 /// [RFC 7643 §4.1.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.1
 #[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Name {
     /// The full name, with all middle names, titles and suffixes.
     #[serde(skip_serializing_if = "Option::is_none")]

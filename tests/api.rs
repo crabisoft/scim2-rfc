@@ -4,5 +4,7 @@
 mod group;
 #[path = "api/query.rs"]
 mod query;
+#[path = "api/thread_safety.rs"]
+mod thread_safety;
 #[path = "api/user.rs"]
 mod user;

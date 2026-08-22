@@ -6,6 +6,8 @@
 
 mod error;
 mod message;
+#[cfg(doctest)]
+mod non_exhaustive;
 mod query;
 mod resource;
 

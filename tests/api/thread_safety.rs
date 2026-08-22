@@ -1,0 +1,39 @@
+use scim2_rfc::*;
+
+fn assert_send_sync<T: Send + Sync + 'static>() {}
+
+#[test]
+fn shares_every_public_type_across_threads() {
+    assert_send_sync::<Address>();
+    assert_send_sync::<AddressType>();
+    assert_send_sync::<Email>();
+    assert_send_sync::<EmailType>();
+    assert_send_sync::<EnterpriseUser>();
+    assert_send_sync::<Entitlement>();
+    assert_send_sync::<Error>();
+    assert_send_sync::<ExternalId>();
+    assert_send_sync::<Group>();
+    assert_send_sync::<GroupMembership>();
+    assert_send_sync::<GroupMembershipType>();
+    assert_send_sync::<Im>();
+    assert_send_sync::<ImType>();
+    assert_send_sync::<ListResponse<ScimUser>>();
+    assert_send_sync::<Manager>();
+    assert_send_sync::<MemberRef>();
+    assert_send_sync::<MemberType>();
+    assert_send_sync::<Meta>();
+    assert_send_sync::<Name>();
+    assert_send_sync::<PageQuery>();
+    assert_send_sync::<PageSizes>();
+    assert_send_sync::<PhoneNumber>();
+    assert_send_sync::<PhoneNumberType>();
+    assert_send_sync::<Photo>();
+    assert_send_sync::<PhotoType>();
+    assert_send_sync::<ResourceId>();
+    assert_send_sync::<Role>();
+    assert_send_sync::<ScimErrorResponse>();
+    assert_send_sync::<ScimType>();
+    assert_send_sync::<ScimUser>();
+    assert_send_sync::<UserName>();
+    assert_send_sync::<X509Certificate>();
+}

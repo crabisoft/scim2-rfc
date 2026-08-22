@@ -9,6 +9,7 @@ macro_rules! canonical_type {
         }
     ) => {
         $(#[$meta])*
+        #[non_exhaustive]
         #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
         #[serde(from = "String", into = "String")]
         pub enum $name {

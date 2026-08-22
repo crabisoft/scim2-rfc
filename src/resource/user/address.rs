@@ -3,6 +3,7 @@
 /// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 #[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Address {
     /// The full mailing address, formatted for display. It can contain newlines.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -5,6 +5,7 @@
 /// [RFC 7643 §3.1]: https://www.rfc-editor.org/rfc/rfc7643#section-3.1
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Meta {
     /// The name of the resource type of the resource, such as `User`.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -2,6 +2,7 @@
 ///
 /// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 #[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[non_exhaustive]
 pub struct Photo {
     /// The URL of an image file of the user.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -6,6 +6,7 @@ use super::{ExternalId, ResourceId};
 /// [RFC 7643 §4.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.2
 #[derive(Clone, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Group {
     /// The identifier that the service provider assigns to the group.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -28,6 +29,7 @@ pub struct Group {
 
 /// A reference to a member of a group.
 #[derive(Clone, PartialEq, serde::Deserialize, serde::Serialize)]
+#[non_exhaustive]
 pub struct MemberRef {
     /// The `id` of the member resource.
     pub value: String,

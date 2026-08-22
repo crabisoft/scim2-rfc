@@ -42,6 +42,7 @@ impl PageQuery {
 ///
 /// [RFC 9865 §4]: https://www.rfc-editor.org/rfc/rfc9865#section-4
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PageSizes {
     /// The number of resources in a page when the request has no `count`.
     pub default_page_size: u64,

@@ -4,6 +4,7 @@
 /// [RFC 7643 §4.3]: https://www.rfc-editor.org/rfc/rfc7643#section-4.3
 #[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct EnterpriseUser {
     /// The identifier that the organization assigns to the person, such as a hire number.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -28,6 +29,7 @@ pub struct EnterpriseUser {
 /// The manager of a user, as a reference to another user.
 #[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct Manager {
     /// The `id` of the manager.
     #[serde(skip_serializing_if = "Option::is_none")]

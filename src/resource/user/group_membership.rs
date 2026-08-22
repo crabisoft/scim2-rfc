@@ -4,6 +4,7 @@
 ///
 /// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[non_exhaustive]
 pub struct GroupMembership {
     /// The `id` of the group.
     #[serde(skip_serializing_if = "Option::is_none")]
