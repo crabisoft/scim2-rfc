@@ -1,0 +1,8 @@
+//! Tests of the public API, as a user of the crate sees it.
+
+#[path = "api/group.rs"]
+mod group;
+#[path = "api/query.rs"]
+mod query;
+#[path = "api/user.rs"]
+mod user;

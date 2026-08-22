@@ -1,3 +1,3 @@
 mod pagination;
 
-pub use pagination::PageQuery;
+pub use pagination::{PageQuery, PageSizes};

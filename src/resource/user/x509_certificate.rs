@@ -1,0 +1,25 @@
+/// An X.509 certificate of a user ([RFC 7643 §4.1.2]).
+///
+/// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
+#[derive(Clone, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+pub struct X509Certificate {
+    /// One DER-encoded X.509 certificate, in base64.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    /// A human-readable form of the value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<String>,
+    /// A label for the function of the value. RFC 7643 defines no canonical values.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<String>,
+    /// Whether this value is the preferred one. A missing value means `false`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub primary: Option<bool>,
+}
+
+redacted_debug!(X509Certificate {
+    value: redacted,
+    display: redacted,
+    r#type: shown,
+    primary: shown,
+});
