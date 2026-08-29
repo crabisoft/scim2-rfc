@@ -15,8 +15,10 @@ pub use error::{Error, ScimErrorResponse, ScimType};
 pub use message::ListResponse;
 pub use query::{PageQuery, PageSizes};
 pub use resource::{
-    Address, AddressType, Email, EmailType, EnterpriseUser, Entitlement, ExternalId, Group,
-    GroupMembership, GroupMembershipType, Im, ImType, Manager, MemberRef, MemberType, Meta, Name,
-    PhoneNumber, PhoneNumberType, Photo, PhotoType, ResourceId, Role, ScimUser, UserName,
-    X509Certificate,
+    Address, AddressType, AttributeType, AuthenticationScheme, AuthenticationSchemeType,
+    BulkCapability, Capability, Email, EmailType, EnterpriseUser, Entitlement, ExternalId,
+    FilterCapability, Group, GroupMembership, GroupMembershipType, Im, ImType, Manager, MemberRef,
+    MemberType, Meta, Mutability, Name, Pagination, PhoneNumber, PhoneNumberType, Photo, PhotoType,
+    ResourceId, ResourceType, Returned, Role, Schema, SchemaAttribute, SchemaExtension, ScimUser,
+    ServiceProviderConfig, Uniqueness, UserName, X509Certificate,
 };

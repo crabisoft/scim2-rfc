@@ -155,3 +155,90 @@ pub struct PhoneNumberType;
 /// }
 /// ```
 pub struct PhotoType;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::Capability { ..Default::default() };
+/// ```
+pub struct Capability;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::BulkCapability { ..Default::default() };
+/// ```
+pub struct BulkCapability;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::FilterCapability { ..Default::default() };
+/// ```
+pub struct FilterCapability;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::Pagination {
+///     cursor: false,
+///     index: true,
+///     default_page_size: None,
+///     max_page_size: None,
+/// };
+/// ```
+pub struct Pagination;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::AuthenticationScheme {
+///     ..scim2_rfc::AuthenticationScheme::new(
+///         scim2_rfc::AuthenticationSchemeType::HttpBasic,
+///         "HTTP Basic",
+///         "Authentication scheme using the HTTP Basic Standard",
+///     )
+/// };
+/// ```
+pub struct AuthenticationScheme;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::SchemaExtension {
+///     schema: "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User".into(),
+///     required: false,
+/// };
+/// ```
+pub struct SchemaExtension;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::SchemaAttribute {
+///     ..scim2_rfc::SchemaAttribute::string("nickName", "The casual way to address the user.")
+/// };
+/// ```
+pub struct SchemaAttribute;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::AttributeType) {
+///     match value {
+///         scim2_rfc::AttributeType::String | scim2_rfc::AttributeType::Boolean | scim2_rfc::AttributeType::Decimal | scim2_rfc::AttributeType::Integer | scim2_rfc::AttributeType::DateTime | scim2_rfc::AttributeType::Reference | scim2_rfc::AttributeType::Binary | scim2_rfc::AttributeType::Complex => (),
+///     }
+/// }
+/// ```
+pub struct AttributeType;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::Mutability) {
+///     match value {
+///         scim2_rfc::Mutability::ReadOnly | scim2_rfc::Mutability::ReadWrite | scim2_rfc::Mutability::Immutable | scim2_rfc::Mutability::WriteOnly => (),
+///     }
+/// }
+/// ```
+pub struct Mutability;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::Returned) {
+///     match value {
+///         scim2_rfc::Returned::Always | scim2_rfc::Returned::Never | scim2_rfc::Returned::Default | scim2_rfc::Returned::Request => (),
+///     }
+/// }
+/// ```
+pub struct Returned;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::Uniqueness) {
+///     match value {
+///         scim2_rfc::Uniqueness::None | scim2_rfc::Uniqueness::Server | scim2_rfc::Uniqueness::Global => (),
+///     }
+/// }
+/// ```
+pub struct Uniqueness;

@@ -2,12 +2,18 @@
 mod canonical_type;
 #[macro_use]
 mod redacted_debug;
+mod discovery;
 mod external_id;
 mod group;
 mod id;
 mod meta;
 mod user;
 
+pub use discovery::{
+    AttributeType, AuthenticationScheme, AuthenticationSchemeType, BulkCapability, Capability,
+    FilterCapability, Mutability, Pagination, ResourceType, Returned, Schema, SchemaAttribute,
+    SchemaExtension, ServiceProviderConfig, Uniqueness,
+};
 pub use external_id::ExternalId;
 pub use group::{Group, MemberRef, MemberType};
 pub use id::ResourceId;
