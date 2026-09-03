@@ -5,6 +5,7 @@
 //! control of storage and transport.
 
 mod error;
+mod filter;
 mod message;
 #[cfg(doctest)]
 mod non_exhaustive;
@@ -12,6 +13,7 @@ mod query;
 mod resource;
 
 pub use error::{Error, ScimErrorResponse, ScimType};
+pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
 pub use message::ListResponse;
 pub use query::{PageQuery, PageSizes};
 pub use resource::{

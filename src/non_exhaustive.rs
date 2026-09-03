@@ -242,3 +242,34 @@ pub struct Returned;
 /// }
 /// ```
 pub struct Uniqueness;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::CompareOperator) {
+///     use scim2_rfc::CompareOperator::*;
+///     match value {
+///         Equal | NotEqual | Contains | StartsWith | EndsWith => (),
+///         GreaterThan | GreaterThanOrEqual | LessThan | LessThanOrEqual => (),
+///     }
+/// }
+/// ```
+pub struct CompareOperator;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::CompareValue) {
+///     use scim2_rfc::CompareValue::*;
+///     match value {
+///         Null | Boolean(_) | Number(_) | String(_) => (),
+///     }
+/// }
+/// ```
+pub struct CompareValue;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::Filter) {
+///     use scim2_rfc::Filter::*;
+///     match value {
+///         Present(_) | Compare { .. } | And(..) | Or(..) | Not(_) | ValuePath { .. } => (),
+///     }
+/// }
+/// ```
+pub struct Filter;

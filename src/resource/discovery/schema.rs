@@ -1,11 +1,13 @@
 use crate::Meta;
 
 mod attribute;
+mod common;
 mod enterprise_user;
 mod group;
 mod user;
 
 pub use attribute::{AttributeType, Mutability, Returned, SchemaAttribute, Uniqueness};
+pub(crate) use common::common_attributes;
 
 const SCHEMA_SCHEMA: &str = "urn:ietf:params:scim:schemas:core:2.0:Schema";
 

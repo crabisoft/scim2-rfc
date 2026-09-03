@@ -9,6 +9,7 @@ mod id;
 mod meta;
 mod user;
 
+pub(crate) use discovery::common_attributes;
 pub use discovery::{
     AttributeType, AuthenticationScheme, AuthenticationSchemeType, BulkCapability, Capability,
     FilterCapability, Mutability, Pagination, ResourceType, Returned, Schema, SchemaAttribute,

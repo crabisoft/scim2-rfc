@@ -2,6 +2,8 @@
 
 #[path = "api/discovery.rs"]
 mod discovery;
+#[path = "api/filter.rs"]
+mod filter;
 #[path = "api/group.rs"]
 mod group;
 #[path = "api/query.rs"]

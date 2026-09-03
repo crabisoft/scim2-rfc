@@ -6,17 +6,21 @@ fn assert_send_sync<T: Send + Sync + 'static>() {}
 fn shares_every_public_type_across_threads() {
     assert_send_sync::<Address>();
     assert_send_sync::<AddressType>();
+    assert_send_sync::<AttributePath>();
     assert_send_sync::<AttributeType>();
     assert_send_sync::<AuthenticationScheme>();
     assert_send_sync::<AuthenticationSchemeType>();
     assert_send_sync::<BulkCapability>();
     assert_send_sync::<Capability>();
+    assert_send_sync::<CompareOperator>();
+    assert_send_sync::<CompareValue>();
     assert_send_sync::<Email>();
     assert_send_sync::<EmailType>();
     assert_send_sync::<EnterpriseUser>();
     assert_send_sync::<Entitlement>();
     assert_send_sync::<Error>();
     assert_send_sync::<ExternalId>();
+    assert_send_sync::<Filter>();
     assert_send_sync::<FilterCapability>();
     assert_send_sync::<Group>();
     assert_send_sync::<GroupMembership>();
