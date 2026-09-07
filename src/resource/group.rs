@@ -14,8 +14,11 @@ pub struct Group {
     /// The identifier of the group at the provisioning client.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub external_id: Option<ExternalId>,
-    /// The human-readable name of the group.
-    pub display_name: String,
+    /// The human-readable name of the group. A group always has one, but a
+    /// response can leave it out: a client asks for other attributes only,
+    /// with the `attributes` parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
     /// The users and groups that belong to the group.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<MemberRef>,
@@ -31,8 +34,10 @@ pub struct Group {
 #[derive(Clone, PartialEq, serde::Deserialize, serde::Serialize)]
 #[non_exhaustive]
 pub struct MemberRef {
-    /// The `id` of the member resource.
-    pub value: String,
+    /// The `id` of the member resource. A response can leave it out: a client
+    /// asks for other sub-attributes only, with the `attributes` parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
     /// The URI of the member resource (`$ref`).
     #[serde(rename = "$ref", skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
@@ -50,7 +55,7 @@ impl Group {
         Self {
             id: None,
             external_id: None,
-            display_name: display_name.to_owned(),
+            display_name: Some(display_name.to_owned()),
             members: Vec::new(),
             meta: None,
             extensions: serde_json::Map::new(),
@@ -71,7 +76,7 @@ impl MemberRef {
     /// Creates a reference to a member from the `id` of the member resource.
     pub fn new(value: &str) -> Self {
         Self {
-            value: value.to_owned(),
+            value: Some(value.to_owned()),
             reference: None,
             display: None,
             r#type: None,

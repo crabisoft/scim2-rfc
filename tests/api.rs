@@ -6,6 +6,8 @@ mod discovery;
 mod filter;
 #[path = "api/group.rs"]
 mod group;
+#[path = "api/projection.rs"]
+mod projection;
 #[path = "api/query.rs"]
 mod query;
 #[path = "api/thread_safety.rs"]

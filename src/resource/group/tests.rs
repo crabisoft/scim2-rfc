@@ -16,9 +16,12 @@ fn deserializes_group_with_members_and_extensions() {
 
     let group: Group = serde_json::from_value(input.clone()).unwrap();
 
-    assert_eq!(group.display_name, "Engineering");
+    assert_eq!(group.display_name.as_deref(), Some("Engineering"));
     assert_eq!(
-        group.members.first().map(|member| member.value.as_str()),
+        group
+            .members
+            .first()
+            .and_then(|member| member.value.as_deref()),
         Some("2819c223-7f76-453a-919d-413861904646")
     );
     assert_eq!(serde_json::to_value(&group).unwrap(), input);
@@ -81,15 +84,18 @@ fn shows_member_ids_in_group_debug_output() {
 }
 
 #[test]
-fn rejects_group_without_display_name() {
-    let Err(error) = serde_json::from_value::<Group>(serde_json::json!({
+fn reads_a_group_without_display_name() {
+    // RFC 7644 §3.9: a response to attributes=members has no displayName.
+    let group: Result<Group, _> = serde_json::from_value(serde_json::json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        "id": "e9e30dba",
         "members": [],
-    })) else {
-        panic!("a group without displayName must be rejected");
-    };
+    }));
 
-    assert!(error.to_string().contains("missing field `displayName`"));
+    assert_eq!(
+        group.ok().map(|group| group.display_name.is_none()),
+        Some(true)
+    );
 }
 
 #[test]
@@ -192,4 +198,19 @@ fn rejects_a_group_with_an_empty_external_id() {
         error.to_string().contains("externalId must not be empty"),
         "{error}"
     );
+}
+
+#[test]
+fn reads_a_member_without_value() {
+    // RFC 7644 §3.9: a response to attributes=members.display has members
+    // without value.
+    let group: Result<Group, _> = serde_json::from_value(serde_json::json!({
+        "id": "e9e30dba",
+        "members": [{ "display": "Babs Jensen" }],
+    }));
+
+    let value = group
+        .ok()
+        .and_then(|group| group.members.first().map(|member| member.value.is_none()));
+    assert_eq!(value, Some(true));
 }

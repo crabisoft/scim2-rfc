@@ -10,18 +10,22 @@ fn reads_user_name_from_scim_json() {
     }))
     .unwrap();
 
-    assert_eq!(user.user_name.as_str(), "alice@acme.com");
+    assert_eq!(
+        user.user_name.as_ref().map(UserName::as_str),
+        Some("alice@acme.com")
+    );
 }
 
 #[test]
-fn rejects_user_without_user_name() {
-    let Err(error) = serde_json::from_value::<ScimUser>(serde_json::json!({
+fn reads_a_user_without_user_name() {
+    // RFC 7644 §3.9: a response to attributes=displayName has no userName.
+    let user: Result<ScimUser, _> = serde_json::from_value(serde_json::json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
-    })) else {
-        panic!("a user without userName must be rejected");
-    };
+        "id": "2819c223",
+        "displayName": "Babs Jensen",
+    }));
 
-    assert!(error.to_string().contains("missing field `userName`"));
+    assert_eq!(user.ok().map(|user| user.user_name.is_none()), Some(true));
 }
 
 #[test]

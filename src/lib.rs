@@ -15,7 +15,7 @@ mod resource;
 pub use error::{Error, ScimErrorResponse, ScimType};
 pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
 pub use message::ListResponse;
-pub use query::{PageQuery, PageSizes};
+pub use query::{PageQuery, PageSizes, Projection};
 pub use resource::{
     Address, AddressType, AttributeType, AuthenticationScheme, AuthenticationSchemeType,
     BulkCapability, Capability, Email, EmailType, EnterpriseUser, Entitlement, ExternalId,

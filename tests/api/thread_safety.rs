@@ -41,6 +41,7 @@ fn shares_every_public_type_across_threads() {
     assert_send_sync::<PhoneNumberType>();
     assert_send_sync::<Photo>();
     assert_send_sync::<PhotoType>();
+    assert_send_sync::<Projection>();
     assert_send_sync::<ResourceId>();
     assert_send_sync::<ResourceType>();
     assert_send_sync::<Returned>();

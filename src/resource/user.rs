@@ -40,8 +40,11 @@ pub struct ScimUser {
     /// The identifier of the user at the provisioning client.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub external_id: Option<ExternalId>,
-    /// The unique identifier of the user at the service provider.
-    pub user_name: UserName,
+    /// The unique identifier of the user at the service provider. A user
+    /// always has one, but a response can leave it out: a client asks for
+    /// other attributes only, with the `attributes` parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user_name: Option<UserName>,
     /// The components of the name of the user.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<Name>,
@@ -124,7 +127,7 @@ impl ScimUser {
         Self {
             id: None,
             external_id: None,
-            user_name,
+            user_name: Some(user_name),
             name: None,
             display_name: None,
             nick_name: None,
