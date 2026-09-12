@@ -6,19 +6,47 @@ use winnow::token::{any, literal, one_of, take_while};
 
 use super::attribute_path::is_name_character;
 use super::{CompareOperator, CompareValue, Filter};
-use crate::{AttributePath, Error};
+use crate::{AttributePath, Error, PatchPath};
 
 /// Parses the text of a filter.
 pub(super) fn filter(text: &str) -> Result<Filter, Error> {
     delimited(multispace0, or_expression, multispace0)
         .parse(text)
-        .map_err(|error| {
-            let column = text
-                .get(..error.offset())
-                .map_or(0, |before| before.chars().count())
-                + 1;
-            Error::InvalidFilter(format!("invalid syntax at column {column}"))
-        })
+        .map_err(|error| Error::InvalidFilter(syntax_error(text, error.offset())))
+}
+
+/// Parses the `path` of a PATCH operation (RFC 7644 §3.5.2, Figure 7).
+pub(crate) fn patch_path(text: &str) -> Result<PatchPath, Error> {
+    delimited(
+        multispace0,
+        alt((
+            patch_values,
+            attribute_expression.map(PatchPath::Expression),
+            attribute_path.map(PatchPath::Attribute),
+        )),
+        multispace0,
+    )
+    .parse(text)
+    .map_err(|error| Error::InvalidPath(syntax_error(text, error.offset())))
+}
+
+fn patch_values(input: &mut &str) -> ModalResult<PatchPath> {
+    let (path, filter) = selection.parse_next(input)?;
+    let sub_attribute =
+        opt(preceded(literal('.'), take_while(1.., is_name_character))).parse_next(input)?;
+    Ok(PatchPath::Values {
+        path,
+        filter,
+        sub_attribute: sub_attribute.map(str::to_owned),
+    })
+}
+
+fn syntax_error(text: &str, offset: usize) -> String {
+    let column = text
+        .get(..offset)
+        .map_or(0, |before| before.chars().count())
+        + 1;
+    format!("invalid syntax at column {column}")
 }
 
 // RFC 7644 §3.4.2.2: "not" takes precedence over "and", which takes
@@ -74,15 +102,7 @@ fn group(input: &mut &str) -> ModalResult<Filter> {
 // cannot be a sub-attribute, and the filter in the brackets cannot hold other
 // brackets (errata 4690 and 7322 of RFC 7644 forbid them).
 fn value_path(input: &mut &str) -> ModalResult<Filter> {
-    let path = attribute_path
-        .verify(|path: &AttributePath| path.sub_attribute().is_none())
-        .parse_next(input)?;
-    let filter = delimited(
-        (literal('['), multispace0),
-        or_expression.verify(|filter: &Filter| !has_value_path(filter)),
-        (multispace0, literal(']')),
-    )
-    .parse_next(input)?;
+    let (path, filter) = selection.parse_next(input)?;
     // Not in the grammar of RFC 7644 §3.4.2.2: a sub-attribute after the
     // brackets is one more condition on the same value.
     let condition = attribute_expression.verify(|condition: &Filter| match condition {
@@ -99,6 +119,20 @@ fn value_path(input: &mut &str) -> ModalResult<Filter> {
         path,
         filter: Box::new(filter),
     })
+}
+
+// An attribute and the filter in brackets that selects some of its values.
+fn selection(input: &mut &str) -> ModalResult<(AttributePath, Filter)> {
+    let path = attribute_path
+        .verify(|path: &AttributePath| path.sub_attribute().is_none())
+        .parse_next(input)?;
+    let filter = delimited(
+        (literal('['), multispace0),
+        or_expression.verify(|filter: &Filter| !has_value_path(filter)),
+        (multispace0, literal(']')),
+    )
+    .parse_next(input)?;
+    Ok((path, filter))
 }
 
 fn has_value_path(filter: &Filter) -> bool {

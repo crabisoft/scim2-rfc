@@ -273,3 +273,37 @@ pub struct CompareValue;
 /// }
 /// ```
 pub struct Filter;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::PatchRequest { operations: Vec::new() };
+/// ```
+pub struct PatchRequest;
+
+/// ```compile_fail
+/// let _ = scim2_rfc::PatchOperation {
+///     verb: scim2_rfc::PatchVerb::Remove,
+///     path: None,
+///     value: None,
+/// };
+/// ```
+pub struct PatchOperation;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::PatchVerb) {
+///     use scim2_rfc::PatchVerb::*;
+///     match value {
+///         Add | Remove | Replace => (),
+///     }
+/// }
+/// ```
+pub struct PatchVerb;
+
+/// ```compile_fail
+/// fn text(value: scim2_rfc::PatchPath) {
+///     use scim2_rfc::PatchPath::*;
+///     match value {
+///         Attribute(_) | Values { .. } | Expression(_) => (),
+///     }
+/// }
+/// ```
+pub struct PatchPath;

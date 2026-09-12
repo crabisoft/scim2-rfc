@@ -9,12 +9,14 @@ mod filter;
 mod message;
 #[cfg(doctest)]
 mod non_exhaustive;
+mod patch;
 mod query;
 mod resource;
 
 pub use error::{Error, ScimErrorResponse, ScimType};
 pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
 pub use message::ListResponse;
+pub use patch::{PatchOperation, PatchPath, PatchRequest, PatchVerb};
 pub use query::{PageQuery, PageSizes, Projection};
 pub use resource::{
     Address, AddressType, AttributeType, AuthenticationScheme, AuthenticationSchemeType,

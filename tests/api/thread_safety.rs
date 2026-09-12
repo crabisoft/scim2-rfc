@@ -37,6 +37,10 @@ fn shares_every_public_type_across_threads() {
     assert_send_sync::<PageQuery>();
     assert_send_sync::<PageSizes>();
     assert_send_sync::<Pagination>();
+    assert_send_sync::<PatchOperation>();
+    assert_send_sync::<PatchPath>();
+    assert_send_sync::<PatchRequest>();
+    assert_send_sync::<PatchVerb>();
     assert_send_sync::<PhoneNumber>();
     assert_send_sync::<PhoneNumberType>();
     assert_send_sync::<Photo>();

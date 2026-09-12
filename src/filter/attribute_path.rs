@@ -56,6 +56,15 @@ impl AttributePath {
         self.sub_attribute.as_deref()
     }
 
+    /// Returns the path of the attribute that holds the sub-attribute, or the
+    /// same path if it has no sub-attribute.
+    pub(crate) fn parent(&self) -> Self {
+        Self {
+            sub_attribute: None,
+            ..self.clone()
+        }
+    }
+
     /// Returns the schema extension that this path names as a whole, such as
     /// `urn:ietf:params:scim:schemas:extension:enterprise:2.0:User`.
     pub fn extension<'a>(&self, extensions: &'a [Schema]) -> Option<&'a Schema> {
@@ -101,7 +110,7 @@ impl AttributePath {
     }
 }
 
-pub(super) fn find_by_name<'a>(
+pub(crate) fn find_by_name<'a>(
     attributes: &'a [SchemaAttribute],
     name: &str,
 ) -> Option<&'a SchemaAttribute> {
