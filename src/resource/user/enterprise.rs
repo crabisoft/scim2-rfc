@@ -24,6 +24,9 @@ pub struct EnterpriseUser {
     /// The manager of the user.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manager: Option<Manager>,
+    /// The attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 /// The manager of a user, as a reference to another user.
@@ -40,6 +43,9 @@ pub struct Manager {
     /// The display name of the manager. The service provider sets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
+    /// The sub-attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 redacted_debug!(EnterpriseUser {
@@ -49,10 +55,12 @@ redacted_debug!(EnterpriseUser {
     division: redacted,
     department: redacted,
     manager: shown,
+    extensions: redacted,
 });
 
 redacted_debug!(Manager {
     value: shown,
     reference: shown,
     display_name: redacted,
+    extensions: redacted,
 });

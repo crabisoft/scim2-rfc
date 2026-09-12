@@ -1,11 +1,20 @@
 use super::meta::Meta;
+use super::schemas::{GROUP_SCHEMA, WithSchemas, check_schemas, extension_schemas};
 use super::{ExternalId, ResourceId};
 
 /// A SCIM group resource ([RFC 7643 §4.2]).
 ///
+/// The `schemas` attribute ([RFC 7643 §3]) has no field: the writer computes
+/// it from the attributes. It lists the core schema, then the URN of each
+/// extension in [`Group::extensions`]. The reader accepts a missing or empty
+/// `schemas`, and rejects one that does not list the core schema.
+///
+/// [RFC 7643 §3]: https://www.rfc-editor.org/rfc/rfc7643#section-3
 /// [RFC 7643 §4.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.2
+// The derived functions are inherent methods: the `Serialize` and
+// `Deserialize` implementations below wrap them.
 #[derive(Clone, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Group {
     /// The identifier that the service provider assigns to the group.
@@ -47,6 +56,9 @@ pub struct MemberRef {
     /// The type of the member resource.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r#type: Option<MemberType>,
+    /// The sub-attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Group {
@@ -60,6 +72,36 @@ impl Group {
             meta: None,
             extensions: serde_json::Map::new(),
         }
+    }
+}
+
+impl serde::Serialize for Group {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        struct Attributes<'a>(&'a Group);
+
+        impl serde::Serialize for Attributes<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                Group::serialize(self.0, serializer)
+            }
+        }
+
+        let mut schemas = vec![GROUP_SCHEMA];
+        schemas.extend(extension_schemas(&self.extensions));
+        WithSchemas {
+            schemas,
+            attributes: Attributes(self),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Group {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut group = Group::deserialize(deserializer)?;
+        // The writer computes the schemas from the attributes.
+        let schemas = group.extensions.remove("schemas");
+        check_schemas(schemas.as_ref(), GROUP_SCHEMA).map_err(serde::de::Error::custom)?;
+        Ok(group)
     }
 }
 
@@ -80,6 +122,7 @@ impl MemberRef {
             reference: None,
             display: None,
             r#type: None,
+            extensions: serde_json::Map::new(),
         }
     }
 }
@@ -89,6 +132,7 @@ redacted_debug!(MemberRef {
     reference: shown,
     display: redacted,
     r#type: shown,
+    extensions: redacted,
 });
 
 #[cfg(test)]

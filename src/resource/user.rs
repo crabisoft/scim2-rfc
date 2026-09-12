@@ -1,6 +1,9 @@
 use secrecy::SecretString;
 
 use super::meta::Meta;
+use super::schemas::{
+    ENTERPRISE_USER_SCHEMA, USER_SCHEMA, WithSchemas, check_schemas, extension_schemas,
+};
 use super::{ExternalId, ResourceId};
 
 mod address;
@@ -29,9 +32,18 @@ pub use x509_certificate::X509Certificate;
 
 /// A SCIM user resource ([RFC 7643 §4.1]).
 ///
+/// The `schemas` attribute ([RFC 7643 §3]) has no field: the writer computes
+/// it from the attributes. It lists the core schema, then the enterprise
+/// schema when [`ScimUser::enterprise`] is set, then the URN of each
+/// extension in [`ScimUser::extensions`]. The reader accepts a missing or
+/// empty `schemas`, and rejects one that does not list the core schema.
+///
+/// [RFC 7643 §3]: https://www.rfc-editor.org/rfc/rfc7643#section-3
 /// [RFC 7643 §4.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1
+// The derived functions are inherent methods: the `Serialize` and
+// `Deserialize` implementations below wrap them.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(remote = "Self", rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ScimUser {
     /// The identifier that the service provider assigns to the user.
@@ -155,6 +167,39 @@ impl ScimUser {
     }
 }
 
+impl serde::Serialize for ScimUser {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        struct Attributes<'a>(&'a ScimUser);
+
+        impl serde::Serialize for Attributes<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                ScimUser::serialize(self.0, serializer)
+            }
+        }
+
+        let mut schemas = vec![USER_SCHEMA];
+        if self.enterprise.is_some() {
+            schemas.push(ENTERPRISE_USER_SCHEMA);
+        }
+        schemas.extend(extension_schemas(&self.extensions));
+        WithSchemas {
+            schemas,
+            attributes: Attributes(self),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for ScimUser {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut user = ScimUser::deserialize(deserializer)?;
+        // The writer computes the schemas from the attributes.
+        let schemas = user.extensions.remove("schemas");
+        check_schemas(schemas.as_ref(), USER_SCHEMA).map_err(serde::de::Error::custom)?;
+        Ok(user)
+    }
+}
+
 redacted_debug!(ScimUser {
     id: shown,
     external_id: shown,
@@ -209,6 +254,9 @@ pub struct Name {
     /// The honorific suffixes, or suffix in most Western languages.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub honorific_suffix: Option<String>,
+    /// The sub-attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 impl std::fmt::Debug for Name {

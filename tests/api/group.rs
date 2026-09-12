@@ -6,7 +6,10 @@ fn builds_a_group_from_its_display_name() {
 
     assert_eq!(
         serde_json::to_value(&group).unwrap(),
-        serde_json::json!({ "displayName": "Tour Guides" })
+        serde_json::json!({
+            "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+            "displayName": "Tour Guides",
+        })
     );
 }
 

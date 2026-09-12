@@ -1,4 +1,5 @@
 use super::{Mutability, Schema, SchemaAttribute};
+use crate::resource::schemas::GROUP_SCHEMA;
 
 impl Schema {
     /// Returns the schema of a group ([RFC 7643 §4.2]), as RFC 7643 §8.7.1 shows it.
@@ -6,7 +7,7 @@ impl Schema {
     /// [RFC 7643 §4.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.2
     pub fn group() -> Self {
         Self::new(
-            "urn:ietf:params:scim:schemas:core:2.0:Group",
+            GROUP_SCHEMA,
             "Group",
             "Group",
             vec![

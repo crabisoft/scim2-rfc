@@ -7,8 +7,7 @@ fn round_trips_the_full_user_example_of_rfc_7643() {
 
     let user: ScimUser = serde_json::from_value(input.clone()).unwrap();
 
-    let untyped: Vec<_> = user.extensions.keys().map(String::as_str).collect();
-    assert_eq!(untyped, ["schemas"]);
+    assert!(user.extensions.is_empty(), "{:?}", user.extensions.keys());
     input.as_object_mut().unwrap().remove("password");
     assert_eq!(serde_json::to_value(&user).unwrap(), input);
 }
@@ -19,6 +18,9 @@ fn builds_a_user_from_its_user_name() {
 
     assert_eq!(
         serde_json::to_value(&user).unwrap(),
-        serde_json::json!({ "userName": "bjensen@example.com" })
+        serde_json::json!({
+            "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+            "userName": "bjensen@example.com",
+        })
     );
 }

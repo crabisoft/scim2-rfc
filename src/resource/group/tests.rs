@@ -3,7 +3,10 @@ use super::*;
 #[test]
 fn deserializes_group_with_members_and_extensions() {
     let input = serde_json::json!({
-        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        "schemas": [
+            "urn:ietf:params:scim:schemas:core:2.0:Group",
+            "urn:example:params:scim:schemas:extension:team:2.0:Group",
+        ],
         "id": "e9e30dba-f08f-4109-8486-d5c6a331660a",
         "displayName": "Engineering",
         "members": [{
@@ -43,6 +46,7 @@ fn keeps_a_group_without_members_on_roundtrip() {
 #[test]
 fn keeps_a_member_with_only_a_value_on_roundtrip() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
         "displayName": "Engineering",
         "members": [{ "value": "2819c223-7f76-453a-919d-413861904646" }],
     });
@@ -56,7 +60,7 @@ fn keeps_a_member_with_only_a_value_on_roundtrip() {
 fn redacts_pii_in_group_debug_output() {
     let group: Group = serde_json::from_value(serde_json::json!({
         "displayName": "Engineering",
-        "members": [{ "value": "2819c223", "display": "Babs Jensen" }],
+        "members": [{ "value": "2819c223", "display": "Babs Jensen", "label": "secret-lead" }],
         "urn:example:params:scim:schemas:extension:team:2.0:Group": {
             "owner": "bjensen@example.com"
         },
@@ -67,6 +71,7 @@ fn redacts_pii_in_group_debug_output() {
 
     assert!(!debug.contains("Babs Jensen"), "{debug}");
     assert!(!debug.contains("bjensen@example.com"), "{debug}");
+    assert!(!debug.contains("secret-lead"), "{debug}");
     assert!(debug.contains("[REDACTED]"), "{debug}");
 }
 
@@ -101,6 +106,7 @@ fn reads_a_group_without_display_name() {
 #[test]
 fn reads_the_id_external_id_and_meta_of_a_group() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
         "id": "e9e30dba-f08f-4109-8486-d5c6a331660a",
         "externalId": "tour-guides",
         "displayName": "Tour Guides",
@@ -134,6 +140,7 @@ fn reads_the_id_external_id_and_meta_of_a_group() {
 #[test]
 fn reads_the_type_of_a_member() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"],
         "displayName": "Tour Guides",
         "members": [
             { "value": "2819c223", "type": "User" },
@@ -213,4 +220,73 @@ fn reads_a_member_without_value() {
         .ok()
         .and_then(|group| group.members.first().map(|member| member.value.is_none()));
     assert_eq!(value, Some(true));
+}
+
+#[test]
+fn keeps_an_unknown_sub_attribute_of_a_member_on_roundtrip() {
+    let members = serde_json::json!([{ "value": "2819c223", "label": "lead" }]);
+
+    let group: Group = serde_json::from_value(serde_json::json!({
+        "displayName": "Engineering",
+        "members": members,
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&group).unwrap().get("members"),
+        Some(&members)
+    );
+}
+
+#[test]
+fn writes_the_schemas_of_a_group_from_its_attributes() {
+    let mut group = Group::new("Engineering");
+    group.extensions.insert(
+        "urn:example:params:scim:schemas:extension:team:2.0:Group".into(),
+        serde_json::json!({ "costCenter": "4130" }),
+    );
+
+    assert_eq!(
+        serde_json::to_value(&group).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:Group",
+            "urn:example:params:scim:schemas:extension:team:2.0:Group",
+        ]))
+    );
+}
+
+#[test]
+fn writes_the_schemas_of_a_group_and_not_the_schemas_read() {
+    let group: Group = serde_json::from_value(serde_json::json!({
+        "schemas": [
+            "urn:ietf:params:scim:schemas:core:2.0:Group",
+            "urn:example:params:scim:schemas:extension:team:2.0:Group",
+        ],
+        "displayName": "Engineering",
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&group).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:Group"
+        ]))
+    );
+}
+
+#[test]
+fn rejects_schemas_without_the_core_schema_of_a_group() {
+    let Err(error) = serde_json::from_value::<Group>(serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+        "displayName": "Engineering",
+    })) else {
+        panic!("schemas without the core schema must be rejected");
+    };
+
+    assert!(
+        error
+            .to_string()
+            .contains("schemas must list urn:ietf:params:scim:schemas:core:2.0:Group"),
+        "{error}"
+    );
 }

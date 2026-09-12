@@ -1,4 +1,5 @@
 use super::{Mutability, Returned, Schema, SchemaAttribute, Uniqueness};
+use crate::resource::schemas::USER_SCHEMA;
 
 impl Schema {
     /// Returns the schema of a user ([RFC 7643 §4.1]), as RFC 7643 §8.7.1 shows it.
@@ -6,7 +7,7 @@ impl Schema {
     /// [RFC 7643 §4.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1
     pub fn user() -> Self {
         Self::new(
-            "urn:ietf:params:scim:schemas:core:2.0:User",
+            USER_SCHEMA,
             "User",
             "User Account",
             vec![

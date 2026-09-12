@@ -29,6 +29,9 @@ pub struct Address {
     /// Whether this address is the preferred mailing address. A missing value means `false`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub primary: Option<bool>,
+    /// The sub-attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 redacted_debug!(Address {
@@ -40,6 +43,7 @@ redacted_debug!(Address {
     country: redacted,
     r#type: shown,
     primary: shown,
+    extensions: redacted,
 });
 
 canonical_type! {

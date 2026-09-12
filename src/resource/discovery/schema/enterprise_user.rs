@@ -1,4 +1,5 @@
 use super::{Mutability, Schema, SchemaAttribute};
+use crate::resource::schemas::ENTERPRISE_USER_SCHEMA;
 
 impl Schema {
     /// Returns the schema of the enterprise user extension ([RFC 7643 §4.3]), as RFC 7643 §8.7.1 shows it.
@@ -6,7 +7,7 @@ impl Schema {
     /// [RFC 7643 §4.3]: https://www.rfc-editor.org/rfc/rfc7643#section-4.3
     pub fn enterprise_user() -> Self {
         Self::new(
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+            ENTERPRISE_USER_SCHEMA,
             "EnterpriseUser",
             "Enterprise User",
             vec![

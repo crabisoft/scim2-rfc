@@ -16,13 +16,17 @@ pub struct PhoneNumber {
     /// Whether this number is the preferred one. A missing value means `false`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub primary: Option<bool>,
+    /// The sub-attributes that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
 }
 
 redacted_debug!(PhoneNumber {
     value: redacted,
     display: redacted,
     r#type: shown,
-    primary: shown
+    primary: shown,
+    extensions: redacted,
 });
 
 canonical_type! {

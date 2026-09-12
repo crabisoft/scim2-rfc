@@ -104,6 +104,7 @@ fn redacts_pii_in_user_debug_output() {
 #[test]
 fn keeps_active_absent_on_roundtrip() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "alice@acme.com",
     });
 
@@ -115,6 +116,7 @@ fn keeps_active_absent_on_roundtrip() {
 #[test]
 fn reads_the_id_and_external_id_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "id": "2819c223-7f76-453a-919d-413861904646",
         "externalId": "701984",
         "userName": "bjensen@example.com",
@@ -136,6 +138,7 @@ fn reads_the_id_and_external_id_of_a_user() {
 #[test]
 fn reads_the_meta_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "meta": {
             "resourceType": "User",
@@ -157,6 +160,7 @@ fn reads_the_meta_of_a_user() {
 #[test]
 fn reads_the_name_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "name": {
             "formatted": "Ms. Barbara J Jensen, III",
@@ -192,6 +196,7 @@ fn redacts_the_name_in_its_own_debug_output() {
 #[test]
 fn reads_the_singular_attributes_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "displayName": "Babs Jensen",
         "nickName": "Babs",
@@ -235,6 +240,7 @@ fn reads_the_password_but_never_returns_it() {
 #[test]
 fn reads_the_emails_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "emails": [
             { "value": "bjensen@example.com", "type": "work", "primary": true },
@@ -254,6 +260,7 @@ fn reads_the_emails_of_a_user() {
 #[test]
 fn keeps_an_email_type_outside_the_canonical_values() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "emails": [{ "value": "babs@school.edu", "type": "school" }],
     });
@@ -295,6 +302,7 @@ fn redacts_an_email_in_its_own_debug_output() {
 #[test]
 fn reads_the_phone_numbers_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "phoneNumbers": [
             { "value": "555-555-5555", "type": "work" },
@@ -313,6 +321,7 @@ fn reads_the_phone_numbers_of_a_user() {
 #[test]
 fn keeps_a_phone_number_type_outside_the_canonical_values() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "phoneNumbers": [{ "value": "tel:+1-201-555-0123", "type": "satellite" }],
     });
@@ -360,6 +369,7 @@ fn redacts_a_phone_number_in_its_own_debug_output() {
 #[test]
 fn reads_the_ims_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "ims": [
             { "value":  "someaimhandle", "type":  "aim" },
@@ -377,6 +387,7 @@ fn reads_the_ims_of_a_user() {
 #[test]
 fn keeps_an_im_type_outside_the_canonical_values() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "ims": [{ "value": "@babs:example.org", "type": "matrix" }],
     });
@@ -424,6 +435,7 @@ fn redacts_an_im_in_its_own_debug_output() {
 #[test]
 fn reads_the_photos_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "photos": [
             { "value":  "https://photos.example.com/profilephoto/72930000000Ccne/F", "type":  "photo" },
@@ -445,6 +457,7 @@ fn reads_the_photos_of_a_user() {
 #[test]
 fn keeps_a_photo_type_outside_the_canonical_values() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "photos": [{ "value": "https://photos.example.com/profilephoto/72930000000Ccne/B", "type": "banner" }],
     });
@@ -488,6 +501,7 @@ fn redacts_a_photo_in_its_own_debug_output() {
 #[test]
 fn reads_the_addresses_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "addresses": [
             {
@@ -528,6 +542,7 @@ fn reads_the_addresses_of_a_user() {
 #[test]
 fn keeps_an_address_type_outside_the_canonical_values() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "addresses": [{ "locality": "Hollywood", "type": "billing" }],
     });
@@ -571,6 +586,7 @@ fn redacts_an_address_in_its_own_debug_output() {
 #[test]
 fn reads_the_entitlements_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "entitlements": [{"value": "admin-console", "type": "application"}],
     });
@@ -586,6 +602,7 @@ fn reads_the_entitlements_of_a_user() {
 #[test]
 fn reads_the_roles_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "roles": [{"value": "Student"}],
     });
@@ -601,6 +618,7 @@ fn reads_the_roles_of_a_user() {
 #[test]
 fn reads_the_x509_certificates_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "x509Certificates": [{"value": "MIIDQzCCAqygAwIBAgICEAAwDQYJKoZIhvcNAQEFBQAwTjELMAkGA1UEBhMCVVMx"}],
     });
@@ -635,6 +653,7 @@ fn redacts_an_x509_certificate_in_its_own_debug_output() {
 #[test]
 fn reads_the_groups_of_a_user() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "groups": [
             {
@@ -668,6 +687,7 @@ fn reads_the_groups_of_a_user() {
 #[test]
 fn reads_the_type_of_a_group_membership() {
     let input = serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
         "userName": "bjensen@example.com",
         "groups": [
             { "value": "e9e30dba", "type": "direct" },
@@ -782,4 +802,200 @@ fn rejects_a_user_with_an_empty_external_id() {
         error.to_string().contains("externalId must not be empty"),
         "{error}"
     );
+}
+
+#[test]
+fn keeps_an_unknown_sub_attribute_of_an_email_on_roundtrip() {
+    let emails = serde_json::json!([{ "value": "bjensen@example.com", "label": "desk" }]);
+
+    let user: ScimUser = serde_json::from_value(serde_json::json!({
+        "userName": "bjensen",
+        "emails": emails,
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get("emails"),
+        Some(&emails)
+    );
+}
+
+#[test]
+fn keeps_the_unknown_sub_attributes_of_every_complex_value_on_roundtrip() {
+    let enterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
+    let input = serde_json::json!({
+        "userName": "bjensen",
+        "name": { "familyName": "Jensen", "pronoun": "she" },
+        "phoneNumbers": [{ "value": "555-555-8377", "label": "desk" }],
+        "ims": [{ "value": "someaimhandle", "label": "desk" }],
+        "photos": [{ "value": "https://photos.example.com/1.jpg", "label": "desk" }],
+        "addresses": [{ "locality": "Hollywood", "label": "desk" }],
+        "entitlements": [{ "value": "admin", "label": "desk" }],
+        "roles": [{ "value": "admin", "label": "desk" }],
+        "x509Certificates": [{ "value": "MIIDQzCCAqygAwIBAgICEAAwDQYJKoZIhvcNAQEFBQAw", "label": "desk" }],
+        "groups": [{ "value": "e9e30dba", "label": "desk" }],
+        enterprise: { "manager": { "value": "26118915", "note": "interim" } },
+    });
+
+    let user: ScimUser = serde_json::from_value(input.clone()).unwrap();
+    let output = serde_json::to_value(&user).unwrap();
+
+    for (attribute, value) in input.as_object().unwrap() {
+        assert_eq!(output.get(attribute), Some(value), "{attribute}");
+    }
+}
+
+#[test]
+fn redacts_the_unknown_sub_attributes_in_user_debug_output() {
+    let enterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
+    let user: ScimUser = serde_json::from_value(serde_json::json!({
+        "userName": "bjensen",
+        "name": { "pronoun": "secret-0" },
+        "emails": [{ "label": "secret-1" }],
+        "phoneNumbers": [{ "label": "secret-2" }],
+        "ims": [{ "label": "secret-3" }],
+        "photos": [{ "label": "secret-4" }],
+        "addresses": [{ "label": "secret-5" }],
+        "entitlements": [{ "label": "secret-6" }],
+        "roles": [{ "label": "secret-7" }],
+        "x509Certificates": [{ "label": "secret-8" }],
+        "groups": [{ "label": "secret-9" }],
+        enterprise: { "manager": { "note": "secret-10" }, "badge": "secret-11" },
+    }))
+    .unwrap();
+
+    let debug = format!("{user:?}");
+
+    assert!(!debug.contains("secret-"), "{debug}");
+}
+
+#[test]
+fn keeps_an_unknown_attribute_of_the_enterprise_extension_on_roundtrip() {
+    let enterprise = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
+    let extension = serde_json::json!({ "department": "Tour Operations", "badge": "B-17" });
+
+    let user: ScimUser = serde_json::from_value(serde_json::json!({
+        "userName": "bjensen",
+        enterprise: extension,
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get(enterprise),
+        Some(&extension)
+    );
+}
+
+#[test]
+fn writes_the_core_schema_of_a_new_user() {
+    let user = ScimUser::new(UserName::parse("bjensen").unwrap());
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:User"
+        ]))
+    );
+}
+
+#[test]
+fn writes_the_enterprise_schema_of_a_user_with_the_extension() {
+    let mut user = ScimUser::new(UserName::parse("bjensen").unwrap());
+    user.enterprise = Some(EnterpriseUser::default());
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:User",
+            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+        ]))
+    );
+}
+
+#[test]
+fn writes_the_schema_of_each_extension_that_the_crate_does_not_model() {
+    let user: ScimUser = serde_json::from_value(serde_json::json!({
+        "userName": "bjensen",
+        "urn:example:params:scim:schemas:extension:badge:2.0:User": { "badge": "B-17" },
+        "customAttr": 42,
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:User",
+            "urn:example:params:scim:schemas:extension:badge:2.0:User",
+        ]))
+    );
+}
+
+#[test]
+fn writes_the_schemas_of_the_attributes_and_not_the_schemas_read() {
+    let user: ScimUser = serde_json::from_value(serde_json::json!({
+        "schemas": [
+            "urn:ietf:params:scim:schemas:core:2.0:User",
+            "urn:example:params:scim:schemas:extension:badge:2.0:User",
+        ],
+        "userName": "bjensen",
+    }))
+    .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(&user).unwrap().get("schemas"),
+        Some(&serde_json::json!([
+            "urn:ietf:params:scim:schemas:core:2.0:User"
+        ]))
+    );
+}
+
+#[test]
+fn rejects_schemas_without_the_core_schema_of_a_user() {
+    let Err(error) = serde_json::from_value::<ScimUser>(serde_json::json!({
+        "schemas": ["urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],
+        "userName": "bjensen",
+    })) else {
+        panic!("schemas without the core schema must be rejected");
+    };
+
+    assert!(
+        error
+            .to_string()
+            .contains("schemas must list urn:ietf:params:scim:schemas:core:2.0:User"),
+        "{error}"
+    );
+}
+
+#[test]
+fn reads_a_user_with_empty_schemas() {
+    let user = serde_json::from_value::<ScimUser>(serde_json::json!({
+        "schemas": [],
+        "userName": "bjensen",
+    }));
+
+    assert!(user.is_ok());
+}
+
+#[test]
+fn rejects_schemas_with_the_core_schema_in_upper_case() {
+    let Err(error) = serde_json::from_value::<ScimUser>(serde_json::json!({
+        "schemas": ["URN:IETF:PARAMS:SCIM:SCHEMAS:CORE:2.0:USER"],
+        "userName": "bjensen",
+    })) else {
+        panic!("the core schema in upper case must be rejected");
+    };
+
+    assert!(error.to_string().contains("schemas must list"), "{error}");
+}
+
+#[test]
+fn rejects_schemas_that_are_not_an_array() {
+    let Err(error) = serde_json::from_value::<ScimUser>(serde_json::json!({
+        "schemas": "urn:ietf:params:scim:schemas:core:2.0:User",
+        "userName": "bjensen",
+    })) else {
+        panic!("schemas that are not an array must be rejected");
+    };
+
+    assert!(error.to_string().contains("schemas must list"), "{error}");
 }

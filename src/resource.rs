@@ -7,6 +7,7 @@ mod external_id;
 mod group;
 mod id;
 mod meta;
+mod schemas;
 mod user;
 
 pub(crate) use discovery::common_attributes;
