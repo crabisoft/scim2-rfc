@@ -1,3 +1,4 @@
+use crate::resource::schemas::read_core_schema;
 use crate::{Meta, PageSizes};
 
 const SERVICE_PROVIDER_CONFIG_SCHEMA: &str =
@@ -6,9 +7,10 @@ const SERVICE_PROVIDER_CONFIG_SCHEMA: &str =
 /// The features of a service provider ([RFC 7643 §5]).
 ///
 /// [RFC 7643 §5]: https://www.rfc-editor.org/rfc/rfc7643#section-5
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServiceProviderConfig {
+    #[serde(default = "config_schemas", deserialize_with = "read_config_schemas")]
     schemas: [&'static str; 1],
     /// The URL of the documentation of the service provider.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -42,6 +44,19 @@ pub struct ServiceProviderConfig {
     /// The metadata of the configuration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+    /// The members that this crate does not model.
+    #[serde(flatten)]
+    pub extensions: serde_json::Map<String, serde_json::Value>,
+}
+
+fn config_schemas() -> [&'static str; 1] {
+    [SERVICE_PROVIDER_CONFIG_SCHEMA]
+}
+
+fn read_config_schemas<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<[&'static str; 1], D::Error> {
+    read_core_schema(deserializer, SERVICE_PROVIDER_CONFIG_SCHEMA)
 }
 
 impl ServiceProviderConfig {
@@ -68,12 +83,13 @@ impl ServiceProviderConfig {
                 max_page_size: Some(page_sizes.max_page_size),
             }),
             meta: None,
+            extensions: serde_json::Map::new(),
         }
     }
 }
 
 /// Whether the service provider supports a feature.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[non_exhaustive]
 pub struct Capability {
     /// Whether the feature is supported.
@@ -81,7 +97,7 @@ pub struct Capability {
 }
 
 /// Whether the service provider supports bulk operations, and their limits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct BulkCapability {
@@ -94,7 +110,7 @@ pub struct BulkCapability {
 }
 
 /// Whether the service provider supports filters, and the size of a response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FilterCapability {
@@ -107,7 +123,7 @@ pub struct FilterCapability {
 /// The pagination methods and page sizes of the service provider ([RFC 9865 §4]).
 ///
 /// [RFC 9865 §4]: https://www.rfc-editor.org/rfc/rfc9865#section-4
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Pagination {
@@ -124,7 +140,7 @@ pub struct Pagination {
 }
 
 /// An authentication scheme that the service provider accepts.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AuthenticationScheme {

@@ -6,7 +6,7 @@ impl Schema {
     ///
     /// [RFC 7643 §4.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.2
     pub fn group() -> Self {
-        Self::new(
+        Self::described(
             GROUP_SCHEMA,
             "Group",
             "Group",

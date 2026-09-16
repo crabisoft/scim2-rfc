@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use super::{AttributeType, Mutability, Returned, SchemaAttribute, Uniqueness};
+use super::{Mutability, Returned, SchemaAttribute, Uniqueness};
 
 static COMMON_ATTRIBUTES: LazyLock<Vec<SchemaAttribute>> = LazyLock::new(|| {
     // RFC 7643 §3 gives no "returned" for "schemas", but each representation
@@ -9,14 +9,8 @@ static COMMON_ATTRIBUTES: LazyLock<Vec<SchemaAttribute>> = LazyLock::new(|| {
         mutability: Mutability::ReadOnly,
         ..attribute
     };
-    // RFC 7643 §2.3.5: "A date time format has no case sensitivity or
-    // uniqueness."
-    let date_time = |name: &str, description: &str| SchemaAttribute {
-        r#type: AttributeType::DateTime,
-        case_exact: None,
-        uniqueness: None,
-        ..read_only(SchemaAttribute::string(name, description))
-    };
+    let date_time =
+        |name: &str, description: &str| read_only(SchemaAttribute::date_time(name, description));
     vec![
         SchemaAttribute {
             multi_valued: true,

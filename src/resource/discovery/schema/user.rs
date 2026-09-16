@@ -6,7 +6,7 @@ impl Schema {
     ///
     /// [RFC 7643 §4.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1
     pub fn user() -> Self {
-        Self::new(
+        Self::described(
             USER_SCHEMA,
             "User",
             "User Account",

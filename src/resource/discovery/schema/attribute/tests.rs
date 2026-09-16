@@ -201,3 +201,94 @@ fn keeps_an_explicit_empty_list_of_canonical_values() {
 
     assert_eq!(json.get("canonicalValues"), Some(&json!([])));
 }
+
+#[test]
+fn reads_an_attribute_without_characteristics_with_the_defaults() {
+    let attribute: SchemaAttribute = serde_json::from_value(json!({ "name": "badge" })).unwrap();
+
+    // RFC 7643 §2.2 gives the defaults; the others are the empty values.
+    assert_eq!(
+        attribute,
+        SchemaAttribute {
+            name: "badge".into(),
+            r#type: AttributeType::String,
+            multi_valued: false,
+            description: None,
+            required: false,
+            canonical_values: None,
+            case_exact: None,
+            mutability: Mutability::ReadWrite,
+            returned: Returned::Default,
+            uniqueness: None,
+            reference_types: Vec::new(),
+            sub_attributes: Vec::new(),
+            extensions: serde_json::Map::new(),
+        }
+    );
+}
+
+#[test]
+fn reads_an_attribute_without_name() {
+    let attribute: SchemaAttribute = serde_json::from_value(json!({ "type": "integer" })).unwrap();
+
+    assert_eq!(attribute.name, "");
+}
+
+#[test]
+fn describes_an_integer_attribute_without_case_sensitivity() {
+    let attribute = SchemaAttribute::integer("level", "The access level.");
+
+    // RFC 7643 §2.3.4: "An integer has no case sensitivity."
+    assert_eq!(
+        serde_json::to_value(attribute).unwrap(),
+        json!({
+            "name": "level",
+            "type": "integer",
+            "multiValued": false,
+            "description": "The access level.",
+            "required": false,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none",
+        })
+    );
+}
+
+#[test]
+fn describes_a_decimal_attribute_without_case_sensitivity() {
+    let attribute = SchemaAttribute::decimal("weight", "The weight of the badge.");
+
+    // RFC 7643 §2.3.3: "A decimal has no case sensitivity."
+    assert_eq!(
+        serde_json::to_value(attribute).unwrap(),
+        json!({
+            "name": "weight",
+            "type": "decimal",
+            "multiValued": false,
+            "description": "The weight of the badge.",
+            "required": false,
+            "mutability": "readWrite",
+            "returned": "default",
+            "uniqueness": "none",
+        })
+    );
+}
+
+#[test]
+fn describes_a_date_time_attribute_without_case_sensitivity_or_uniqueness() {
+    let attribute = SchemaAttribute::date_time("issued", "When the badge was issued.");
+
+    // RFC 7643 §2.3.5: "A date time format has no case sensitivity or uniqueness."
+    assert_eq!(
+        serde_json::to_value(attribute).unwrap(),
+        json!({
+            "name": "issued",
+            "type": "dateTime",
+            "multiValued": false,
+            "description": "When the badge was issued.",
+            "required": false,
+            "mutability": "readWrite",
+            "returned": "default",
+        })
+    );
+}

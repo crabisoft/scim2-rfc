@@ -41,3 +41,14 @@ pub(crate) fn check_schemas(read: Option<&serde_json::Value>, core: &str) -> Res
         Some(_) => Err(format!("schemas must list {core}")),
     }
 }
+
+/// Reads the `schemas` attribute of a resource whose only schema is `core`,
+/// and checks it as [`check_schemas`] does.
+pub(crate) fn read_core_schema<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+    core: &'static str,
+) -> Result<[&'static str; 1], D::Error> {
+    let read = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+    check_schemas(Some(&read), core).map_err(serde::de::Error::custom)?;
+    Ok([core])
+}

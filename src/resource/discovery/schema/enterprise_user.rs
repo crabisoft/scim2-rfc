@@ -6,7 +6,7 @@ impl Schema {
     ///
     /// [RFC 7643 §4.3]: https://www.rfc-editor.org/rfc/rfc7643#section-4.3
     pub fn enterprise_user() -> Self {
-        Self::new(
+        Self::described(
             ENTERPRISE_USER_SCHEMA,
             "EnterpriseUser",
             "Enterprise User",
