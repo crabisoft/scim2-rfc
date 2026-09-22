@@ -2,6 +2,7 @@
 mod canonical_type;
 #[macro_use]
 mod redacted_debug;
+mod definition;
 mod discovery;
 mod external_id;
 mod group;
@@ -10,6 +11,7 @@ mod meta;
 mod schemas;
 mod user;
 
+pub use definition::ResourceDefinition;
 pub(crate) use discovery::common_attributes;
 pub use discovery::{
     AttributeType, AuthenticationScheme, AuthenticationSchemeType, BulkCapability, Capability,
@@ -22,6 +24,7 @@ pub use id::ResourceId;
 pub use meta::Meta;
 pub use user::{
     Address, AddressType, Email, EmailType, EnterpriseUser, Entitlement, GroupMembership,
-    GroupMembershipType, Im, ImType, Manager, Name, PhoneNumber, PhoneNumberType, Photo, PhotoType,
-    Role, ScimUser, UserName, X509Certificate,
+    GroupMembershipType, Im, ImType, Manager, Name, NfcLowercase, PhoneNumber, PhoneNumberType,
+    Photo, PhotoType, Role, ScimUser, UserName, UserNameComparison, UserNameKey,
+    UsernameCaseMapped, X509Certificate,
 };

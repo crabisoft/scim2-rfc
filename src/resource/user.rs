@@ -16,6 +16,7 @@ mod phone_number;
 mod photo;
 mod role;
 mod user_name;
+mod user_name_key;
 mod x509_certificate;
 
 pub use address::{Address, AddressType};
@@ -28,6 +29,7 @@ pub use phone_number::{PhoneNumber, PhoneNumberType};
 pub use photo::{Photo, PhotoType};
 pub use role::Role;
 pub use user_name::UserName;
+pub use user_name_key::{NfcLowercase, UserNameComparison, UserNameKey, UsernameCaseMapped};
 pub use x509_certificate::X509Certificate;
 
 /// A SCIM user resource ([RFC 7643 §4.1]).

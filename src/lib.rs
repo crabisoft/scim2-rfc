@@ -23,7 +23,8 @@ pub use resource::{
     Address, AddressType, AttributeType, AuthenticationScheme, AuthenticationSchemeType,
     BulkCapability, Capability, Email, EmailType, EnterpriseUser, Entitlement, ExternalId,
     FilterCapability, Group, GroupMembership, GroupMembershipType, Im, ImType, Manager, MemberRef,
-    MemberType, Meta, Mutability, Name, Pagination, PhoneNumber, PhoneNumberType, Photo, PhotoType,
-    ResourceId, ResourceType, Returned, Role, Schema, SchemaAttribute, SchemaExtension, ScimUser,
-    ServiceProviderConfig, Uniqueness, UserName, X509Certificate,
+    MemberType, Meta, Mutability, Name, NfcLowercase, Pagination, PhoneNumber, PhoneNumberType,
+    Photo, PhotoType, ResourceDefinition, ResourceId, ResourceType, Returned, Role, Schema,
+    SchemaAttribute, SchemaExtension, ScimUser, ServiceProviderConfig, Uniqueness, UserName,
+    UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
 };
