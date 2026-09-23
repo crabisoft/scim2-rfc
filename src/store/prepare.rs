@@ -1,0 +1,192 @@
+use serde_json::{Map, Value};
+
+use crate::filter::has_value;
+use crate::resource::common_attributes;
+use crate::{
+    Error, Group, Mutability, ResourceDefinition, SchemaAttribute, ScimUser, UserNameComparison,
+    UserNameKey,
+};
+
+/// A user ready for the store: the representation of a request with the
+/// rules of the service provider applied, and the comparison key of its user
+/// name.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct PreparedUser {
+    /// The user to store.
+    pub user: ScimUser,
+    /// The comparison key of the user name, which the store keeps unique.
+    pub user_name_key: UserNameKey,
+}
+
+/// Prepares the body of a request that creates or replaces a user.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidValue`] when the body is not a valid user.
+pub fn prepare_user(
+    body: &Value,
+    definition: &ResourceDefinition,
+    comparison: &impl UserNameComparison,
+) -> Result<PreparedUser, Error> {
+    let user: ScimUser = read_defined_part(body, definition)?;
+    let Some(user_name) = &user.user_name else {
+        return Err(Error::InvalidValue("userName is required".into()));
+    };
+    Ok(PreparedUser {
+        user_name_key: comparison.key(user_name)?,
+        user,
+    })
+}
+
+/// Prepares the body of a request that creates or replaces a group.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidValue`] when the body is not a valid group.
+pub fn prepare_group(body: &Value, definition: &ResourceDefinition) -> Result<Group, Error> {
+    read_defined_part(body, definition)
+}
+
+// Reads the part of the body that the definition names and that a client
+// can write, once its required attributes are checked.
+fn read_defined_part<T: serde::de::DeserializeOwned>(
+    body: &Value,
+    definition: &ResourceDefinition,
+) -> Result<T, Error> {
+    let defined = defined_part(body, definition);
+    check_required(&defined, definition)?;
+    serde_json::from_value(defined).map_err(|error| Error::InvalidValue(error.to_string()))
+}
+
+// Returns the body without its read-only attributes and without the
+// attributes that the definition does not name.
+fn defined_part(body: &Value, definition: &ResourceDefinition) -> Value {
+    let Value::Object(object) = body else {
+        return body.clone();
+    };
+    let attributes: Vec<&SchemaAttribute> = definition
+        .core()
+        .attributes
+        .iter()
+        .chain(common_attributes())
+        .collect();
+    let mut kept = writable_members(object, &attributes);
+    for extension in definition.extensions() {
+        if let Some((_, Value::Object(members))) = object
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(&extension.id))
+        {
+            let attributes: Vec<&SchemaAttribute> = extension.attributes.iter().collect();
+            kept.insert(
+                extension.id.clone(),
+                Value::Object(writable_members(members, &attributes)),
+            );
+        }
+    }
+    Value::Object(kept)
+}
+
+// Returns the members of a JSON object that `attributes` defines and that
+// are not read-only, with the same rule for their sub-attributes. Each
+// member takes the name that `attributes` gives it: RFC 7643 §2.1 makes
+// attribute names case-insensitive.
+fn writable_members(
+    object: &Map<String, Value>,
+    attributes: &[&SchemaAttribute],
+) -> Map<String, Value> {
+    object
+        .iter()
+        .filter_map(|(name, value)| {
+            let attribute = attributes
+                .iter()
+                .find(|attribute| attribute.name.eq_ignore_ascii_case(name))?;
+            if attribute.mutability == Mutability::ReadOnly {
+                return None;
+            }
+            Some((attribute.name.clone(), writable_value(value, attribute)))
+        })
+        .collect()
+}
+
+fn writable_value(value: &Value, attribute: &SchemaAttribute) -> Value {
+    if attribute.sub_attributes.is_empty() {
+        return value.clone();
+    }
+    let sub_attributes: Vec<&SchemaAttribute> = attribute.sub_attributes.iter().collect();
+    match value {
+        Value::Object(members) => Value::Object(writable_members(members, &sub_attributes)),
+        Value::Array(values) => Value::Array(
+            values
+                .iter()
+                .map(|value| writable_value(value, attribute))
+                .collect(),
+        ),
+        value => value.clone(),
+    }
+}
+
+// Checks that the body has the required extensions, and in each schema the
+// required attributes that a client can write.
+fn check_required(body: &Value, definition: &ResourceDefinition) -> Result<(), Error> {
+    let empty = Map::new();
+    let object = body.as_object().unwrap_or(&empty);
+    let core: Vec<&SchemaAttribute> = definition.core().attributes.iter().collect();
+    check_members(object, &core)?;
+    let required = definition
+        .resource_type()
+        .schema_extensions
+        .iter()
+        .map(|extension| extension.required);
+    for (extension, required) in definition.extensions().iter().zip(required) {
+        match object.get(&extension.id).and_then(Value::as_object) {
+            Some(members) => {
+                let attributes: Vec<&SchemaAttribute> = extension.attributes.iter().collect();
+                check_members(members, &attributes)?;
+            }
+            None if required => {
+                return Err(Error::InvalidValue(format!(
+                    "the extension {} is required",
+                    extension.id
+                )));
+            }
+            None => {}
+        }
+    }
+    Ok(())
+}
+
+fn check_members(
+    object: &Map<String, Value>,
+    attributes: &[&SchemaAttribute],
+) -> Result<(), Error> {
+    for attribute in attributes {
+        let value = object.get(&attribute.name).filter(|value| has_value(value));
+        match value {
+            None if attribute.required && attribute.mutability != Mutability::ReadOnly => {
+                return Err(Error::InvalidValue(format!(
+                    "{} is required",
+                    attribute.name
+                )));
+            }
+            None => {}
+            Some(value) => {
+                let sub_attributes: Vec<&SchemaAttribute> =
+                    attribute.sub_attributes.iter().collect();
+                let values = match value {
+                    Value::Array(values) => values.iter().collect(),
+                    value => vec![value],
+                };
+                for value in values {
+                    if let Value::Object(members) = value {
+                        check_members(members, &sub_attributes)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

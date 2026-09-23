@@ -19,6 +19,7 @@ fn redacts_a_key_in_its_debug_output() {
     let debug = format!("{key:?}");
 
     assert!(!debug.contains("bjensen"), "{debug}");
+    assert!(debug.contains("[REDACTED]"), "{debug}");
 }
 
 #[test]

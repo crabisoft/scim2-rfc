@@ -104,7 +104,7 @@ impl Filter {
 
 // RFC 7644 §3.4.2.2: "If the attribute has a non-empty or non-null value, or
 // if it contains a non-empty node for complex attributes, there is a match."
-fn has_value(value: &Value) -> bool {
+pub(crate) fn has_value(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::String(text) => !text.is_empty(),

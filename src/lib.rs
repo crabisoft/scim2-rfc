@@ -13,6 +13,9 @@ mod non_exhaustive;
 mod patch;
 mod query;
 mod resource;
+mod store;
+#[cfg(test)]
+mod testing;
 
 pub use error::{Error, ScimErrorResponse, ScimType};
 pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
@@ -27,4 +30,8 @@ pub use resource::{
     Photo, PhotoType, ResourceDefinition, ResourceId, ResourceType, Returned, Role, Schema,
     SchemaAttribute, SchemaExtension, ScimUser, ServiceProviderConfig, Uniqueness, UserName,
     UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
+};
+pub use store::{
+    PreparedUser, ScimGroupStore, ScimUserStore, create_group, create_user, delete_group,
+    delete_user, get_group, get_user, prepare_group, prepare_user, replace_group, replace_user,
 };
