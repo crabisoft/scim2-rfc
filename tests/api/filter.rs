@@ -1,4 +1,4 @@
-use scim2_rfc::{Error, Filter, Schema};
+use scim2_rfc::{Error, Filter, Schema, SchemaAttribute, UsernameCaseMapped};
 use serde_json::Value;
 
 #[test]
@@ -414,5 +414,71 @@ fn compares_case_exact_strings_in_the_same_unicode_form() -> Result<(), Box<dyn 
             ("externalId eq \"CAFE\u{301}\"", false),
         ],
     )?;
+    Ok(())
+}
+
+#[test]
+fn compares_the_user_name_through_the_key_of_the_application() -> Result<(), Error> {
+    // RFC 7644 §5: the PRECIS rules apply "before comparing" a userName.
+    let user = serde_json::json!({ "userName": "\u{FF22}\u{FF2A}ensen@example.com" });
+    let core = Schema::user();
+    let cases = [
+        (r#"userName eq "bjensen@example.com""#, true),
+        (r#"userName sw "bj""#, true),
+        (r#"userName co "jen sen""#, false),
+        (r#"userName gt "a""#, true),
+    ];
+
+    for (filter, expected) in cases {
+        let filter = Filter::parse(filter)?;
+        assert_eq!(
+            filter.matches_with(&user, &core, &[], &UsernameCaseMapped),
+            expected,
+            "{filter:?}"
+        );
+    }
+    // Filter::matches compares the user name in NFC and lower case only.
+    let full_width = Filter::parse(r#"userName eq "bjensen@example.com""#)?;
+    assert!(!full_width.matches(&user, &core, &[]));
+    Ok(())
+}
+
+#[test]
+fn compares_through_the_key_only_the_user_name_of_the_users() -> Result<(), Error> {
+    let badge = "urn:example:params:scim:schemas:extension:badge:2.0:User";
+    let extension = Schema::new(badge, vec![SchemaAttribute::string("userName", "A name.")]);
+    let user = serde_json::json!({
+        "userName": "\u{FF22}\u{FF2A}ensen",
+        "displayName": "Babs Jensen",
+        badge: { "userName": "B Jensen" },
+    });
+    let cases = [
+        // The key refuses spaces: these values are compared without it.
+        (r#"displayName eq "Babs Jensen""#, true),
+        (&format!(r#"{badge}:userName eq "b jensen""#), true),
+        (r#"userName ne "bjensen""#, false),
+        (r#"userName ne "jsmith""#, true),
+    ];
+
+    for (filter, expected) in cases {
+        let filter = Filter::parse(filter)?;
+        assert_eq!(
+            filter.matches_with(
+                &user,
+                &Schema::user(),
+                std::slice::from_ref(&extension),
+                &UsernameCaseMapped
+            ),
+            expected,
+            "{filter:?}"
+        );
+    }
+    let badges = Schema::new(
+        "urn:example:params:scim:schemas:core:2.0:Badge",
+        vec![SchemaAttribute::string("userName", "A name.")],
+    );
+    let record = serde_json::json!({ "userName": "B Jensen" });
+    let filter = Filter::parse(r#"userName eq "b jensen""#)?;
+    assert!(filter.matches_with(&record, &badges, &[], &UsernameCaseMapped));
     Ok(())
 }

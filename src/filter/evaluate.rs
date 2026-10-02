@@ -4,12 +4,23 @@ use unicode_normalization::UnicodeNormalization;
 use super::attribute_path::find_by_name;
 use super::{AttributePath, CompareOperator, CompareValue, Filter};
 use crate::date_time::parse_date_time;
-use crate::{AttributeType, Schema, SchemaAttribute};
+use crate::resource::USER_SCHEMA;
+use crate::{AttributeType, Schema, SchemaAttribute, UserName, UserNameComparison};
 
 impl Filter {
     /// Returns whether a resource matches the filter. `core` and `extensions`
     /// are the schemas of the resource.
     pub fn matches(&self, resource: &Value, core: &Schema, extensions: &[Schema]) -> bool {
+        self.evaluate(resource, core, extensions, None)
+    }
+
+    fn evaluate(
+        &self,
+        resource: &Value,
+        core: &Schema,
+        extensions: &[Schema],
+        comparison: Option<&dyn UserNameComparison>,
+    ) -> bool {
         match self {
             Filter::Compare {
                 path,
@@ -18,6 +29,10 @@ impl Filter {
             } => {
                 let mut attribute = path.resolve(core, extensions);
                 let mut actual = values_at(resource, path, core, extensions);
+                if let Some(comparison) = comparison.filter(|_| is_user_name(path, attribute, core))
+                {
+                    return compare_user_names(&actual, *operator, expected, comparison);
+                }
                 // RFC 7644 §3.4.2.2 asks for a sub-attribute of a complex
                 // attribute, but its own example "emails co" has none: the
                 // comparison uses the "value" sub-attribute.
@@ -41,14 +56,14 @@ impl Filter {
                 .into_iter()
                 .any(has_value),
             Filter::And(left, right) => {
-                left.matches(resource, core, extensions)
-                    && right.matches(resource, core, extensions)
+                left.evaluate(resource, core, extensions, comparison)
+                    && right.evaluate(resource, core, extensions, comparison)
             }
             Filter::Or(left, right) => {
-                left.matches(resource, core, extensions)
-                    || right.matches(resource, core, extensions)
+                left.evaluate(resource, core, extensions, comparison)
+                    || right.evaluate(resource, core, extensions, comparison)
             }
-            Filter::Not(filter) => !filter.matches(resource, core, extensions),
+            Filter::Not(filter) => !filter.evaluate(resource, core, extensions, comparison),
             Filter::ValuePath { path, filter } => {
                 let sub_attributes = path
                     .resolve(core, extensions)
@@ -58,6 +73,22 @@ impl Filter {
                     .any(|record| filter.matches_record(record, sub_attributes))
             }
         }
+    }
+
+    /// Returns whether a resource matches the filter, as [`Filter::matches`]
+    /// does, but compares each `userName` value through `comparison`
+    /// ([RFC 7644 §5]): every operator compares the keys of the two values,
+    /// and a value that `comparison` refuses matches nothing.
+    ///
+    /// [RFC 7644 §5]: https://www.rfc-editor.org/rfc/rfc7644#section-5
+    pub fn matches_with(
+        &self,
+        resource: &Value,
+        core: &Schema,
+        extensions: &[Schema],
+        comparison: &impl UserNameComparison,
+    ) -> bool {
+        self.evaluate(resource, core, extensions, Some(comparison))
     }
 
     /// Returns whether a record, a JSON object such as one value of a complex
@@ -99,6 +130,67 @@ impl Filter {
             Filter::Present(_) => has_value(value),
             _ => false,
         }
+    }
+}
+
+// Returns whether `path` names the "userName" of the core schema of the
+// users, the attribute that RFC 7644 §5 compares through PRECIS.
+pub(crate) fn is_user_name(
+    path: &AttributePath,
+    attribute: Option<&SchemaAttribute>,
+    core: &Schema,
+) -> bool {
+    path.sub_attribute().is_none()
+        && path
+            .uri()
+            .is_none_or(|uri| uri.eq_ignore_ascii_case(&core.id))
+        && core.id.eq_ignore_ascii_case(USER_SCHEMA)
+        && attribute.is_some_and(|attribute| attribute.name == "userName")
+}
+
+// Compares user names through the keys that `comparison` gives. A value
+// without a key matches nothing, and "ne" is the negation of "eq".
+fn compare_user_names(
+    actual: &[&Value],
+    operator: CompareOperator,
+    expected: &CompareValue,
+    comparison: &dyn UserNameComparison,
+) -> bool {
+    if operator == CompareOperator::NotEqual {
+        return !compare_user_names(actual, CompareOperator::Equal, expected, comparison);
+    }
+    let key = |text: &str| {
+        UserName::parse(text)
+            .and_then(|user_name| comparison.key(&user_name))
+            .ok()
+    };
+    let CompareValue::String(expected) = expected else {
+        return false;
+    };
+    let Some(expected) = key(expected) else {
+        return false;
+    };
+    actual
+        .iter()
+        .filter_map(|actual| actual.as_str().and_then(key))
+        .any(|actual| compare_texts(actual.as_str(), operator, expected.as_str()))
+}
+
+// Compares two prepared texts with an operator other than "ne", which the
+// callers handle as the negation of "eq".
+fn compare_texts(actual: &str, operator: CompareOperator, expected: &str) -> bool {
+    match operator {
+        CompareOperator::Equal => actual == expected,
+        CompareOperator::NotEqual => false,
+        CompareOperator::Contains => actual.contains(expected),
+        CompareOperator::StartsWith => actual.starts_with(expected),
+        CompareOperator::EndsWith => actual.ends_with(expected),
+        // RFC 7644 §3.4.2.2: "For string attribute types, this is a
+        // lexicographical comparison".
+        CompareOperator::GreaterThan => actual > expected,
+        CompareOperator::GreaterThanOrEqual => actual >= expected,
+        CompareOperator::LessThan => actual < expected,
+        CompareOperator::LessThanOrEqual => actual <= expected,
     }
 }
 
@@ -161,20 +253,7 @@ fn compare(
                 if exact { text } else { text.to_lowercase() }
             };
             let (actual, expected) = (prepare(actual), prepare(expected));
-            match operator {
-                CompareOperator::Equal => actual == expected,
-                // Handled above, as the negation of "eq".
-                CompareOperator::NotEqual => false,
-                CompareOperator::Contains => actual.contains(&expected),
-                CompareOperator::StartsWith => actual.starts_with(&expected),
-                CompareOperator::EndsWith => actual.ends_with(&expected),
-                // RFC 7644 §3.4.2.2: "For string attribute types, this is a
-                // lexicographical comparison".
-                CompareOperator::GreaterThan => actual > expected,
-                CompareOperator::GreaterThanOrEqual => actual >= expected,
-                CompareOperator::LessThan => actual < expected,
-                CompareOperator::LessThanOrEqual => actual <= expected,
-            }
+            compare_texts(&actual, operator, &expected)
         }
         (Value::Bool(actual), CompareValue::Boolean(expected)) => {
             operator == CompareOperator::Equal && actual == expected
@@ -235,7 +314,7 @@ fn values_at<'a>(
 }
 
 // Returns the member of a JSON object named `name`, whatever its case.
-fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
+pub(crate) fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     value
         .as_object()?
         .iter()

@@ -22,6 +22,7 @@ pub use external_id::ExternalId;
 pub use group::{Group, MemberRef, MemberType};
 pub use id::ResourceId;
 pub use meta::Meta;
+pub(crate) use schemas::USER_SCHEMA;
 pub use user::{
     Address, AddressType, Email, EmailType, EnterpriseUser, Entitlement, GroupMembership,
     GroupMembershipType, Im, ImType, Manager, Name, NfcLowercase, PhoneNumber, PhoneNumberType,
