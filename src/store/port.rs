@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use super::PreparedUser;
+use super::{ListQuery, Listed, PreparedUser};
 use crate::{Error, Group, ResourceId, ScimUser};
 
 /// The storage of the users, which the application implements.
@@ -15,6 +15,18 @@ pub trait ScimUserStore: Sync {
     ///
     /// Returns [`Error::Backend`] when the storage fails.
     fn get(&self, id: &ResourceId) -> impl Future<Output = Result<Option<ScimUser>, Error>> + Send;
+
+    /// Returns the users for a query. A store that applies nothing of the
+    /// query returns [`Listed::All`]; [`crate::list_users`] then filters,
+    /// sorts and pages them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Backend`] when the storage fails.
+    fn list(
+        &self,
+        query: &ListQuery,
+    ) -> impl Future<Output = Result<Listed<ScimUser>, Error>> + Send;
 
     /// Stores a new user, issues its `id` and returns the stored user.
     ///
@@ -63,6 +75,15 @@ pub trait ScimGroupStore: Sync {
     ///
     /// Returns [`Error::Backend`] when the storage fails.
     fn get(&self, id: &ResourceId) -> impl Future<Output = Result<Option<Group>, Error>> + Send;
+
+    /// Returns the groups for a query. A store that applies nothing of the
+    /// query returns [`Listed::All`]; [`crate::list_groups`] then filters,
+    /// sorts and pages them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Backend`] when the storage fails.
+    fn list(&self, query: &ListQuery) -> impl Future<Output = Result<Listed<Group>, Error>> + Send;
 
     /// Stores a new group, issues its `id` and returns the stored group.
     ///

@@ -1,11 +1,13 @@
+use secrecy::ExposeSecret;
 use serde_json::{Map, Value};
 
 use super::port::{ScimGroupStore, ScimUserStore};
+use super::{ListQuery, Listed};
 use super::{prepare_group, prepare_user};
 use crate::filter::has_value;
 use crate::{
-    Error, Group, Mutability, ResourceDefinition, ResourceId, SchemaAttribute, ScimUser,
-    UserNameComparison,
+    Error, Filter, Group, ListResponse, Mutability, NfcLowercase, PatchRequest, ResourceDefinition,
+    ResourceId, SchemaAttribute, ScimUser, UserNameComparison,
 };
 
 /// Creates a group from the body of a request ([RFC 7644 §3.3]): prepares
@@ -65,6 +67,53 @@ pub async fn delete_group(store: &impl ScimGroupStore, id: &ResourceId) -> Resul
     store.delete(id).await
 }
 
+/// Changes a group with the operations of a PATCH request
+/// ([RFC 7644 §3.5.2]): applies them to the stored group, prepares the
+/// result as [`crate::prepare_group`] does, then replaces the group.
+///
+/// # Errors
+///
+/// Returns [`Error::NotFound`] when the store has no group with this `id`,
+/// the error of [`PatchRequest::apply`] or of [`crate::prepare_group`], or
+/// the error of the store.
+///
+/// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
+pub async fn patch_group(
+    store: &impl ScimGroupStore,
+    id: &ResourceId,
+    request: &PatchRequest,
+    definition: &ResourceDefinition,
+) -> Result<Group, Error> {
+    let existing = get_group(store, id).await?;
+    let resource =
+        serde_json::to_value(&existing).map_err(|error| Error::Backend(Box::new(error)))?;
+    let patched = request.apply(&resource, definition.core(), definition.extensions())?;
+    let group = prepare_group(&patched, definition)?;
+    let group = store.replace(id, group).await?;
+    check_issued_id(group.id.as_ref())?;
+    Ok(group)
+}
+
+/// Lists the groups for a query ([RFC 7644 §3.4.2]): applies what the
+/// store leaves of the query, then gives the page of the query.
+///
+/// # Errors
+///
+/// Returns the error of the store.
+///
+/// [RFC 7644 §3.4.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
+pub async fn list_groups(
+    store: &impl ScimGroupStore,
+    query: &ListQuery,
+    definition: &ResourceDefinition,
+) -> Result<ListResponse<Value>, Error> {
+    let listed = store.list(query).await?;
+    // A group has no user name: no comparison key applies.
+    page_of(listed, query, definition, &NfcLowercase, |filter, group| {
+        filter.matches(group, definition.core(), definition.extensions())
+    })
+}
+
 /// Returns the group with this `id` ([RFC 7644 §3.4.1]).
 ///
 /// # Errors
@@ -98,6 +147,95 @@ pub async fn create_user(
     let user = store.create(prepared).await?;
     check_issued_id(user.id.as_ref())?;
     Ok(user)
+}
+
+/// Lists the users for a query ([RFC 7644 §3.4.2]): applies what the store
+/// leaves of the query, then gives the page of the query.
+///
+/// # Errors
+///
+/// Returns the error of the store.
+///
+/// [RFC 7644 §3.4.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
+pub async fn list_users(
+    store: &impl ScimUserStore,
+    query: &ListQuery,
+    definition: &ResourceDefinition,
+    comparison: &impl UserNameComparison,
+) -> Result<ListResponse<Value>, Error> {
+    if query.matches_nothing() {
+        let start_index = query.page().start_index();
+        return Ok(ListResponse::new(0, start_index, Vec::new()));
+    }
+    let listed = store.list(query).await?;
+    page_of(listed, query, definition, comparison, |filter, user| {
+        filter.matches_with(user, definition.core(), definition.extensions(), comparison)
+    })
+}
+
+// Applies to the resources of a store what it leaves of the query, and
+// returns the page of the query.
+fn page_of<T: serde::Serialize>(
+    listed: Listed<T>,
+    query: &ListQuery,
+    definition: &ResourceDefinition,
+    comparison: &impl UserNameComparison,
+    matches: impl Fn(&Filter, &Value) -> bool,
+) -> Result<ListResponse<Value>, Error> {
+    let to_json = |resources: Vec<T>| {
+        resources
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| Error::Backend(Box::new(error)))
+    };
+    let start_index = query.page().start_index();
+    let mut resources = match listed {
+        Listed::All(resources) => {
+            let mut resources = to_json(resources)?;
+            if let Some(filter) = query.filter() {
+                resources.retain(|resource| matches(filter, resource));
+            }
+            resources
+        }
+        Listed::Filtered(resources) => to_json(resources)?,
+        Listed::Page {
+            resources,
+            total_results,
+        } => {
+            let count = resources.len() as u64;
+            if count > query.page().count() || total_results < count {
+                return Err(Error::Backend(
+                    format!(
+                        "the store gave a page of {count} resources out of {total_results}, \
+                        for a page of at most {}",
+                        query.page().count()
+                    )
+                    .into(),
+                ));
+            }
+            return Ok(ListResponse::new(
+                total_results,
+                start_index,
+                to_json(resources)?,
+            ));
+        }
+    };
+    if let Some(sort) = query.sort() {
+        sort.apply(
+            &mut resources,
+            definition.core(),
+            definition.extensions(),
+            comparison,
+        );
+    }
+    let total_results = resources.len() as u64;
+    let page = resources
+        .into_iter()
+        .skip(usize::try_from(query.page().zero_based_offset()).unwrap_or(usize::MAX))
+        .take(usize::try_from(query.page().count()).unwrap_or(usize::MAX))
+        .collect();
+    Ok(ListResponse::new(total_results, start_index, page))
 }
 
 /// Returns the user with this `id` ([RFC 7644 §3.4.1]).
@@ -149,6 +287,39 @@ pub async fn replace_user(
     };
     prepared.user = keep_immutable(&existing, &prepared.user, definition)?;
     prepared.user.password = password;
+    let user = store.replace(id, prepared).await?;
+    check_issued_id(user.id.as_ref())?;
+    Ok(user)
+}
+
+/// Changes a user with the operations of a PATCH request ([RFC 7644 §3.5.2]):
+/// applies them to the stored user, prepares the result as
+/// [`crate::prepare_user`] does, then replaces the user.
+///
+/// # Errors
+///
+/// Returns [`Error::NotFound`] when the store has no user with this `id`,
+/// the error of [`PatchRequest::apply`] or of [`crate::prepare_user`], or
+/// the error of the store.
+///
+/// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
+pub async fn patch_user(
+    store: &impl ScimUserStore,
+    id: &ResourceId,
+    request: &PatchRequest,
+    definition: &ResourceDefinition,
+    comparison: &impl UserNameComparison,
+) -> Result<ScimUser, Error> {
+    let existing = get_user(store, id).await?;
+    let mut resource =
+        serde_json::to_value(&existing).map_err(|error| Error::Backend(Box::new(error)))?;
+    // The JSON form of a user never holds its password (RFC 7643 §4.1.1):
+    // it comes back here, so that an operation can keep, change or remove it.
+    if let (Some(password), Some(members)) = (&existing.password, resource.as_object_mut()) {
+        members.insert("password".into(), password.expose_secret().into());
+    }
+    let patched = request.apply(&resource, definition.core(), definition.extensions())?;
+    let prepared = prepare_user(&patched, definition, comparison)?;
     let user = store.replace(id, prepared).await?;
     check_issued_id(user.id.as_ref())?;
     Ok(user)

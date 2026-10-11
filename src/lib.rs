@@ -32,6 +32,7 @@ pub use resource::{
     UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
 };
 pub use store::{
-    PreparedUser, ScimGroupStore, ScimUserStore, create_group, create_user, delete_group,
-    delete_user, get_group, get_user, prepare_group, prepare_user, replace_group, replace_user,
+    ListQuery, Listed, PreparedUser, ScimGroupStore, ScimUserStore, create_group, create_user,
+    delete_group, delete_user, get_group, get_user, list_groups, list_users, patch_group,
+    patch_user, prepare_group, prepare_user, replace_group, replace_user,
 };

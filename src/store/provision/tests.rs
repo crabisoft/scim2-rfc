@@ -2,8 +2,8 @@ use secrecy::ExposeSecret;
 use serde_json::json;
 
 use super::*;
-use crate::store::{ScimGroupStore, ScimUserStore};
-use crate::testing::{FixedIdUsers, MemGroups, MemUsers, block_on};
+use crate::store::{ListQuery, Listed, ScimGroupStore, ScimUserStore};
+use crate::testing::{FixedIdUsers, FixedListUsers, MemGroups, MemUsers, block_on};
 use crate::{Group, ResourceDefinition, UserName, UsernameCaseMapped};
 
 const USER: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -402,6 +402,23 @@ fn assert_futures_are_send<U: ScimUserStore, G: ScimGroupStore>(users: &U, group
     assert_send(&get_group(groups, &id));
     assert_send(&replace_group(groups, &id, &body, &group));
     assert_send(&delete_group(groups, &id));
+    let page = crate::PageQuery::new(None, None, crate::PageSizes::new(20, 100));
+    let Ok(query) = ListQuery::new(None, None, None, page, &user, &UsernameCaseMapped) else {
+        return;
+    };
+    assert_send(&list_users(users, &query, &user, &UsernameCaseMapped));
+    assert_send(&list_groups(groups, &query, &group));
+    let request = crate::PatchRequest {
+        operations: Vec::new(),
+    };
+    assert_send(&patch_user(
+        users,
+        &id,
+        &request,
+        &user,
+        &UsernameCaseMapped,
+    ));
+    assert_send(&patch_group(groups, &id, &request, &group));
 }
 
 #[test]
@@ -511,5 +528,286 @@ fn clears_the_password_that_a_replacement_sets_to_null() -> Result<(), Error> {
     )?;
 
     assert_eq!(stored_password(&users, &id)?, None);
+    Ok(())
+}
+
+fn list(
+    users: &MemUsers,
+    filter: Option<&str>,
+    sort_by: Option<&str>,
+    start_index: i64,
+    count: i64,
+) -> Result<serde_json::Value, Error> {
+    let definition = ResourceDefinition::user();
+    let page = crate::PageQuery::new(
+        Some(start_index),
+        Some(count),
+        crate::PageSizes::new(20, 100),
+    );
+    let query = ListQuery::new(
+        filter,
+        sort_by,
+        None,
+        page,
+        &definition,
+        &UsernameCaseMapped,
+    )?;
+    let response = block_on(list_users(users, &query, &definition, &UsernameCaseMapped))??;
+    serde_json::to_value(response).map_err(|error| Error::Backend(Box::new(error)))
+}
+
+#[test]
+fn lists_the_users_that_match_in_sorted_pages() -> Result<(), Error> {
+    let users = MemUsers::default();
+    for user_name in ["bjensen", "jsmith", "alice", "bob jones"] {
+        let body = json!({ "userName": user_name, "title": "Guide" });
+        // "bob jones" is refused by the key: it is not created.
+        let _ = create(&users, body);
+    }
+
+    let page = list(&users, Some(r#"title eq "guide""#), Some("userName"), 2, 1)?;
+
+    assert_eq!(page.get("totalResults"), Some(&json!(3)));
+    assert_eq!(page.get("startIndex"), Some(&json!(2)));
+    let names: Vec<_> = page
+        .get("Resources")
+        .and_then(serde_json::Value::as_array)
+        .map(|users| {
+            users
+                .iter()
+                .filter_map(|user| user.get("userName"))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(names, [&json!("bjensen")]);
+    Ok(())
+}
+
+fn a_user(user_name: &str) -> Result<ScimUser, Error> {
+    Ok(ScimUser::new(UserName::parse(user_name)?))
+}
+
+fn list_from(
+    listed: Listed<ScimUser>,
+    filter: Option<&str>,
+    count: i64,
+) -> Result<serde_json::Value, Error> {
+    let definition = ResourceDefinition::user();
+    let page = crate::PageQuery::new(Some(1), Some(count), crate::PageSizes::new(20, 100));
+    let query = ListQuery::new(filter, None, None, page, &definition, &UsernameCaseMapped)?;
+    let response = block_on(list_users(
+        &FixedListUsers(listed),
+        &query,
+        &definition,
+        &UsernameCaseMapped,
+    ))??;
+    serde_json::to_value(response).map_err(|error| Error::Backend(Box::new(error)))
+}
+
+#[test]
+fn keeps_the_users_that_the_store_filtered() -> Result<(), Error> {
+    let listed = Listed::Filtered(vec![a_user("jsmith")?]);
+
+    let page = list_from(listed, Some(r#"userName eq "bjensen""#), 10)?;
+
+    assert_eq!(page.get("totalResults"), Some(&json!(1)));
+    Ok(())
+}
+
+#[test]
+fn keeps_the_page_that_the_store_gives_and_refuses_an_impossible_one() -> Result<(), Error> {
+    let two = vec![a_user("bjensen")?, a_user("jsmith")?];
+    let page = |resources: Vec<ScimUser>, total_results, count| {
+        list_from(
+            Listed::Page {
+                resources,
+                total_results,
+            },
+            None,
+            count,
+        )
+    };
+
+    let kept = page(two.clone(), 5, 2)?;
+    let whole = page(two.clone(), 2, 2)?;
+    let too_many = page(two.clone(), 5, 1);
+    let too_few = page(two, 1, 2);
+
+    assert_eq!(kept.get("totalResults"), Some(&json!(5)));
+    assert_eq!(kept.get("itemsPerPage"), Some(&json!(2)));
+    assert_eq!(whole.get("totalResults"), Some(&json!(2)));
+    assert!(matches!(too_many, Err(Error::Backend(_))), "{too_many:?}");
+    assert!(matches!(too_few, Err(Error::Backend(_))), "{too_few:?}");
+    Ok(())
+}
+
+#[test]
+fn gives_the_store_the_key_of_the_user_name_that_a_query_looks_for() -> Result<(), Error> {
+    let definition = ResourceDefinition::user();
+    let page = crate::PageQuery::new(None, None, crate::PageSizes::new(20, 100));
+    let query = |filter| {
+        ListQuery::new(
+            Some(filter),
+            None,
+            None,
+            page,
+            &definition,
+            &UsernameCaseMapped,
+        )
+    };
+
+    let found = query(r#"userName eq "BJensen""#)?;
+    let other = query(r#"title eq "BJensen""#)?;
+
+    let expected = UsernameCaseMapped.key(&UserName::parse("bjensen")?)?;
+    assert_eq!(found.user_name_key(), Some(&expected));
+    assert_eq!(other.user_name_key(), None);
+    Ok(())
+}
+
+#[test]
+fn finds_no_user_for_a_user_name_that_the_key_refuses() -> Result<(), Error> {
+    let listed = Listed::Filtered(vec![a_user("bjensen")?]);
+
+    let page = list_from(listed, Some(r#"userName eq "b jensen""#), 10)?;
+
+    assert_eq!(page.get("totalResults"), Some(&json!(0)));
+    Ok(())
+}
+
+#[test]
+fn lists_the_groups_that_match_in_sorted_pages() -> Result<(), Error> {
+    let groups = MemGroups::default();
+    for name in ["Tour Guides", "Accounting", "Guide Leads"] {
+        create_a_group(&groups, json!({ "displayName": name }))?;
+    }
+    let definition = ResourceDefinition::group();
+    let page = crate::PageQuery::new(None, None, crate::PageSizes::new(20, 100));
+    let query = ListQuery::new(
+        Some(r#"displayName co "guide""#),
+        Some("displayName"),
+        Some("descending"),
+        page,
+        &definition,
+        &UsernameCaseMapped,
+    )?;
+
+    let response = block_on(list_groups(&groups, &query, &definition))??;
+
+    let response =
+        serde_json::to_value(response).map_err(|error| Error::Backend(Box::new(error)))?;
+    let names: Vec<_> = response
+        .get("Resources")
+        .and_then(serde_json::Value::as_array)
+        .map(|groups| {
+            groups
+                .iter()
+                .filter_map(|group| group.get("displayName"))
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(names, [&json!("Tour Guides"), &json!("Guide Leads")]);
+    Ok(())
+}
+
+const PATCH_OP: &str = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
+
+fn patch(
+    users: &MemUsers,
+    id: &ResourceId,
+    operations: serde_json::Value,
+) -> Result<ScimUser, Error> {
+    let request =
+        crate::PatchRequest::try_from(json!({ "schemas": [PATCH_OP], "Operations": operations }))?;
+    block_on(patch_user(
+        users,
+        id,
+        &request,
+        &ResourceDefinition::user(),
+        &UsernameCaseMapped,
+    ))?
+}
+
+#[test]
+fn patches_the_attributes_of_a_user() -> Result<(), Error> {
+    let users = MemUsers::default();
+    let created = create(
+        &users,
+        json!({ "userName": "bjensen", "displayName": "Babs" }),
+    )?;
+    let id = created.id.ok_or_else(|| Error::NotFound("no id".into()))?;
+
+    patch(
+        &users,
+        &id,
+        json!([{ "op": "replace", "path": "displayName", "value": "Barbara" }]),
+    )?;
+
+    let stored = block_on(get_user(&users, &id))??;
+    assert_eq!(stored.display_name.as_deref(), Some("Barbara"));
+    Ok(())
+}
+
+#[test]
+fn keeps_the_password_that_a_patch_does_not_change_and_sets_the_one_it_sends() -> Result<(), Error>
+{
+    let users = MemUsers::default();
+    let created = create(
+        &users,
+        json!({ "userName": "bjensen", "password": "t1meMa$heen" }),
+    )?;
+    let id = created.id.ok_or_else(|| Error::NotFound("no id".into()))?;
+
+    patch(
+        &users,
+        &id,
+        json!([{ "op": "replace", "path": "displayName", "value": "Babs" }]),
+    )?;
+    let kept = stored_password(&users, &id)?;
+    patch(
+        &users,
+        &id,
+        json!([{ "op": "replace", "path": "password", "value": "n3wPa$$" }]),
+    )?;
+    let changed = stored_password(&users, &id)?;
+    patch(&users, &id, json!([{ "op": "remove", "path": "password" }]))?;
+    let removed = stored_password(&users, &id)?;
+
+    assert_eq!(kept.as_deref(), Some("t1meMa$heen"));
+    assert_eq!(changed.as_deref(), Some("n3wPa$$"));
+    assert_eq!(removed, None);
+    Ok(())
+}
+
+#[test]
+fn patches_the_members_of_a_group() -> Result<(), Error> {
+    let groups = MemGroups::default();
+    let created = create_a_group(
+        &groups,
+        json!({ "displayName": "Tour Guides", "members": [{ "value": "user-1" }] }),
+    )?;
+    let id = created.id.ok_or_else(|| Error::NotFound("no id".into()))?;
+    let request = crate::PatchRequest::try_from(json!({
+        "schemas": [PATCH_OP],
+        "Operations": [
+            { "op": "add", "path": "members", "value": [{ "value": "user-2" }] },
+            { "op": "remove", "path": "members[value eq \"user-1\"]" },
+        ],
+    }))?;
+
+    block_on(patch_group(
+        &groups,
+        &id,
+        &request,
+        &ResourceDefinition::group(),
+    ))??;
+
+    let stored = block_on(get_group(&groups, &id))??;
+    let members: Vec<_> = stored
+        .members
+        .iter()
+        .filter_map(|member| member.value.as_deref())
+        .collect();
+    assert_eq!(members, ["user-2"]);
     Ok(())
 }

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
-use crate::store::{ScimGroupStore, ScimUserStore};
+use crate::store::{ListQuery, Listed, ScimGroupStore, ScimUserStore};
 use crate::{Error, Group, PreparedUser, ResourceId, ScimUser, UserNameKey};
 
 /// Runs a future that completes at its first poll, as the futures of the
@@ -39,6 +39,13 @@ impl MemUsers {
 }
 
 impl ScimUserStore for MemUsers {
+    async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
+        let users = self.locked()?;
+        Ok(Listed::All(
+            users.iter().map(|(user, _)| user.clone()).collect(),
+        ))
+    }
+
     async fn get(&self, id: &ResourceId) -> Result<Option<ScimUser>, Error> {
         let users = self.locked()?;
         Ok(users
@@ -98,6 +105,10 @@ impl ScimUserStore for MemUsers {
 pub(crate) struct FixedIdUsers(pub(crate) Option<&'static str>);
 
 impl ScimUserStore for FixedIdUsers {
+    async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
+        Ok(Listed::All(Vec::new()))
+    }
+
     async fn get(&self, _: &ResourceId) -> Result<Option<ScimUser>, Error> {
         Ok(None)
     }
@@ -133,6 +144,10 @@ impl MemGroups {
 }
 
 impl ScimGroupStore for MemGroups {
+    async fn list(&self, _: &ListQuery) -> Result<Listed<Group>, Error> {
+        Ok(Listed::All(self.locked()?.clone()))
+    }
+
     async fn get(&self, id: &ResourceId) -> Result<Option<Group>, Error> {
         let groups = self.locked()?;
         Ok(groups
@@ -170,6 +185,31 @@ impl ScimGroupStore for MemGroups {
         if groups.len() == before {
             return Err(Error::NotFound(id.as_str().to_owned()));
         }
+        Ok(())
+    }
+}
+
+/// A store of users that gives the same answer to each list query.
+pub(crate) struct FixedListUsers(pub(crate) Listed<ScimUser>);
+
+impl ScimUserStore for FixedListUsers {
+    async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
+        Ok(self.0.clone())
+    }
+
+    async fn get(&self, _: &ResourceId) -> Result<Option<ScimUser>, Error> {
+        Ok(None)
+    }
+
+    async fn create(&self, prepared: PreparedUser) -> Result<ScimUser, Error> {
+        Ok(prepared.user)
+    }
+
+    async fn replace(&self, _: &ResourceId, prepared: PreparedUser) -> Result<ScimUser, Error> {
+        Ok(prepared.user)
+    }
+
+    async fn delete(&self, _: &ResourceId) -> Result<(), Error> {
         Ok(())
     }
 }

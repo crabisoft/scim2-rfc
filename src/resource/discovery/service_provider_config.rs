@@ -62,6 +62,13 @@ fn read_config_schemas<'de, D: serde::Deserializer<'de>>(
 impl ServiceProviderConfig {
     /// Creates a configuration that announces no feature, with the page sizes
     /// of the service provider.
+    ///
+    /// The service provider sets to `true` each feature that it serves: the
+    /// filters ([`ServiceProviderConfig::filter`]) and the sort
+    /// ([`ServiceProviderConfig::sort`]) when it lists resources with
+    /// [`crate::list_users`] or [`crate::list_groups`], and the PATCH
+    /// operation ([`ServiceProviderConfig::patch`]) when it applies a
+    /// [`crate::PatchRequest`].
     pub fn new(authentication_schemes: Vec<AuthenticationScheme>, page_sizes: PageSizes) -> Self {
         Self {
             schemas: [SERVICE_PROVIDER_CONFIG_SCHEMA],
