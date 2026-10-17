@@ -1,5 +1,8 @@
 //! Tests of the public API, as a user of the crate sees it.
 
+#[cfg(feature = "axum")]
+#[path = "api/axum.rs"]
+mod axum;
 #[path = "api/discovery.rs"]
 mod discovery;
 #[path = "api/filter.rs"]

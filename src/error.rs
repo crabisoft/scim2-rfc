@@ -18,6 +18,15 @@ pub enum Error {
     /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
     #[error("invalid patch request: {0}")]
     InvalidPatch(String),
+    /// The request body is not a JSON message of the expected structure
+    /// ([RFC 7644 §3.12], `invalidSyntax`).
+    ///
+    /// [RFC 7644 §3.12]: https://www.rfc-editor.org/rfc/rfc7644#section-3.12
+    #[error("invalid request body: {0}")]
+    InvalidSyntax(String),
+    /// The request body is larger than the service provider accepts.
+    #[error("request body too large: {0}")]
+    PayloadTooLarge(String),
     /// A PATCH path or selector yields no value to operate on.
     #[error("no target for patch path: {0}")]
     NoTarget(String),
@@ -64,6 +73,11 @@ impl ScimErrorResponse {
             detail: detail.to_owned(),
         }
     }
+
+    /// Returns the HTTP status of the error.
+    pub fn status(&self) -> u16 {
+        self.status
+    }
 }
 
 impl From<&Error> for ScimErrorResponse {
@@ -79,6 +93,8 @@ impl From<&Error> for ScimErrorResponse {
             Error::InvalidPath(_) => Self::new(400, Some(ScimType::InvalidPath), &detail),
             Error::NoTarget(_) => Self::new(400, Some(ScimType::NoTarget), &detail),
             Error::InvalidPatch(_) => Self::new(400, Some(ScimType::InvalidSyntax), &detail),
+            Error::InvalidSyntax(_) => Self::new(400, Some(ScimType::InvalidSyntax), &detail),
+            Error::PayloadTooLarge(_) => Self::new(413, None, &detail),
             Error::UniquenessConflict(_) => Self::new(409, Some(ScimType::Uniqueness), &detail),
         }
     }

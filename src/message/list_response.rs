@@ -26,6 +26,25 @@ impl<T> ListResponse<T> {
             resources,
         }
     }
+
+    // Changes each resource of the page, or returns the first error.
+    #[cfg(feature = "axum")]
+    pub(crate) fn try_map<R, E>(
+        self,
+        change: impl FnMut(T) -> Result<R, E>,
+    ) -> Result<ListResponse<R>, E> {
+        Ok(ListResponse {
+            schemas: self.schemas,
+            total_results: self.total_results,
+            start_index: self.start_index,
+            items_per_page: self.items_per_page,
+            resources: self
+                .resources
+                .into_iter()
+                .map(change)
+                .collect::<Result<_, _>>()?,
+        })
+    }
 }
 
 #[cfg(test)]

@@ -1,9 +1,20 @@
 //! SCIM 2.0 building blocks for a service provider.
 //!
 //! The crate implements the resources of RFC 7643 and the filter and
-//! PATCH semantics of RFC 7644. It does no I/O: the caller keeps
-//! control of storage and transport.
+//! PATCH semantics of RFC 7644. Its core does no I/O: the application
+//! stores the resources behind the [`ScimUserStore`] and [`ScimGroupStore`]
+//! traits, and the crate applies the rules of the RFCs around them.
+//!
+//! # Features
+//!
+//! - `axum` (default): `ScimRouter`, an `axum` router that serves the
+//!   users, the groups and the discovery endpoints over HTTP. Without it,
+//!   the crate has no HTTP dependency.
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+#[cfg(feature = "axum")]
+mod axum;
 mod date_time;
 mod error;
 mod filter;
@@ -17,6 +28,8 @@ mod store;
 #[cfg(test)]
 mod testing;
 
+#[cfg(feature = "axum")]
+pub use axum::{MAX_SCIM_BODY_BYTES, ScimRouter};
 pub use error::{Error, ScimErrorResponse, ScimType};
 pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
 pub use message::ListResponse;

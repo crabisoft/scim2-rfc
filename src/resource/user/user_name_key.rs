@@ -39,6 +39,12 @@ pub trait UserNameComparison {
     fn key(&self, user_name: &UserName) -> Result<UserNameKey, Error>;
 }
 
+impl<T: UserNameComparison + ?Sized> UserNameComparison for Box<T> {
+    fn key(&self, user_name: &UserName) -> Result<UserNameKey, Error> {
+        (**self).key(user_name)
+    }
+}
+
 /// The `UsernameCaseMapped` profile of PRECIS ([RFC 8265 §3.3]), which
 /// [RFC 7644 §5] requires for user names.
 ///
