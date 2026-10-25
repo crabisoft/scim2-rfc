@@ -7,14 +7,20 @@
 //!
 //! # Features
 //!
-//! - `axum` (default): `ScimRouter`, an `axum` router that serves the
-//!   users, the groups and the discovery endpoints over HTTP. Without it,
-//!   the crate has no HTTP dependency.
+//! No feature is active by default: without features, the crate has no
+//! HTTP dependency.
+//!
+//! - `http`: [`ScimService`], which serves the users, the groups and the
+//!   discovery endpoints with the request and response types of the `http`
+//!   crate. Any HTTP framework can call it.
+//! - `tower`: implements the `Service` trait of `tower` for [`ScimService`],
+//!   for the frameworks built on `tower`. It activates `http`.
+//!
+//! The examples `axum`, `actix_web` and `warp` of the repository serve
+//! [`ScimService`] with these three frameworks.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-#[cfg(feature = "axum")]
-mod axum;
 mod date_time;
 mod error;
 mod filter;
@@ -24,14 +30,20 @@ mod non_exhaustive;
 mod patch;
 mod query;
 mod resource;
+#[cfg(feature = "http")]
+mod server;
 mod store;
 #[cfg(test)]
 mod testing;
 
-#[cfg(feature = "axum")]
-pub use axum::{MAX_SCIM_BODY_BYTES, ScimRouter};
+#[cfg(feature = "http")]
+pub use bytes;
 pub use error::{Error, ScimErrorResponse, ScimType};
 pub use filter::{AttributePath, CompareOperator, CompareValue, Filter};
+#[cfg(feature = "http")]
+pub use http;
+#[cfg(feature = "tower")]
+pub use http_body;
 pub use message::ListResponse;
 pub use patch::{PatchOperation, PatchPath, PatchRequest, PatchVerb};
 pub use query::{PageQuery, PageSizes, Projection, Sort};
@@ -44,6 +56,10 @@ pub use resource::{
     SchemaAttribute, SchemaExtension, ScimUser, ServiceProviderConfig, Uniqueness, UserName,
     UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
 };
+#[cfg(feature = "tower")]
+pub use server::ScimBody;
+#[cfg(feature = "http")]
+pub use server::{MAX_SCIM_BODY_BYTES, ScimService};
 pub use store::{
     ListQuery, Listed, PreparedUser, ScimGroupStore, ScimUserStore, create_group, create_user,
     delete_group, delete_user, get_group, get_user, list_groups, list_users, patch_group,

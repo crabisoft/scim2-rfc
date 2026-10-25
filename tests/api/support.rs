@@ -1,15 +1,15 @@
 //! Stores in memory, written with the public API only, as an application
 //! writes them.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use scim2_rfc::{
     Error, Group, ListQuery, Listed, PreparedUser, ResourceId, ScimGroupStore, ScimUser,
     ScimUserStore, UserNameKey,
 };
 
-#[derive(Default)]
-pub(crate) struct Users(Mutex<Vec<(ScimUser, UserNameKey)>>);
+#[derive(Default, Clone)]
+pub(crate) struct Users(Arc<Mutex<Vec<(ScimUser, UserNameKey)>>>);
 
 impl ScimUserStore for Users {
     async fn get(&self, id: &ResourceId) -> Result<Option<ScimUser>, Error> {
@@ -79,8 +79,8 @@ impl ScimUserStore for Users {
     }
 }
 
-#[derive(Default)]
-pub(crate) struct Groups(Mutex<Vec<Group>>);
+#[derive(Default, Clone)]
+pub(crate) struct Groups(Arc<Mutex<Vec<Group>>>);
 
 impl ScimGroupStore for Groups {
     async fn get(&self, id: &ResourceId) -> Result<Option<Group>, Error> {
@@ -143,7 +143,7 @@ impl ScimGroupStore for Groups {
 }
 
 /// A store of users whose storage fails at each call.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct FailingUsers;
 
 impl ScimUserStore for FailingUsers {
@@ -169,8 +169,8 @@ impl ScimUserStore for FailingUsers {
 }
 
 /// A store of users that issues ids with a space, which a URL encodes.
-#[derive(Default)]
-pub(crate) struct SpacedIdUsers(Mutex<Vec<ScimUser>>);
+#[derive(Default, Clone)]
+pub(crate) struct SpacedIdUsers(Arc<Mutex<Vec<ScimUser>>>);
 
 impl ScimUserStore for SpacedIdUsers {
     async fn get(&self, id: &ResourceId) -> Result<Option<ScimUser>, Error> {

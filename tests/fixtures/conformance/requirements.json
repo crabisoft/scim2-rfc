@@ -80,7 +80,7 @@
     "text": "SCIM resources are represented in JSON [RFC7159] format and MUST specify schema via the \"schemas\" attribute per Section 3.",
     "status": "covered",
     "conformance": "deviation",
-    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the router writes the schemas that the attributes use.",
+    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the service writes the schemas that the attributes use.",
     "cases": [
       "create-without-schemas"
     ]
@@ -374,7 +374,7 @@
     "text": "\"Schemas\" Attribute The \"schemas\" attribute is a REQUIRED attribute and is an array of Strings containing URIs that are used to indicate the namespaces of the SCIM schemas that define the attributes present in the current JSON structure.",
     "status": "covered",
     "conformance": "deviation",
-    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the router writes the schemas that the attributes use.",
+    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the service writes the schemas that the attributes use.",
     "cases": [
       "create-without-schemas"
     ]
@@ -637,7 +637,7 @@
     "status": "covered",
     "conformance": "strict",
     "tests": [
-      "axum::gets_a_user_with_its_location_or_answers_404"
+      "service::gets_a_user_with_its_location_or_answers_404"
     ]
   },
   {
@@ -649,7 +649,7 @@
     ],
     "text": "If a service provider provides \"version\" (entity-tag) for a representation and the generation of that entity-tag does not satisfy all of the characteristics of a strong validator (see Section 2.1 of [RFC7232]), then the origin server MUST mark the \"version\" (entity-tag) as weak by prefixing its opaque value with \"W/\" (case sensitive).",
     "status": "out-of-scope",
-    "reason": "The router gives no ETag yet (etag.supported is false)."
+    "reason": "The service gives no ETag yet (etag.supported is false)."
   },
   {
     "id": "7643-3.3-1",
@@ -2187,7 +2187,7 @@
     "text": "Implementers MUST percent-encode URLs as described in Section 2.1 of [RFC3986].",
     "status": "covered",
     "conformance": "deviation",
-    "reason": "Limit: the router puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.",
+    "reason": "Limit: the service puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.",
     "cases": [
       "create-with-an-id-to-encode"
     ]
@@ -2201,7 +2201,7 @@
     ],
     "text": "The Base URI MUST NOT contain a query string, as clients MAY append additional path information and query parameters as part of forming the request.",
     "status": "application",
-    "reason": "The application gives the base URL of the router."
+    "reason": "The application gives the base URL of the service."
   },
   {
     "id": "7644-2-1",
@@ -2212,7 +2212,7 @@
     ],
     "text": "Tokens that are issued based on weak or no authentication of authorizing users and/or OAuth clients SHOULD NOT be used, unless, for example, they are being used as single-use tokens to permit one-time requests such as anonymous registration (see Section 3.3).",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2-2",
@@ -2223,7 +2223,7 @@
     ],
     "text": "Implementers SHOULD combine the use of basic authentication with other factors.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2-3",
@@ -2234,7 +2234,7 @@
     ],
     "text": "As per Section 4.1 of [RFC7235], a SCIM service provider SHALL indicate supported HTTP authentication schemes via the \"WWW-Authenticate\" header.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2-4",
@@ -2245,7 +2245,7 @@
     ],
     "text": "Regardless of methodology, the SCIM service provider MUST be able to map the authenticated client to an access control policy in order to determine the client's authorization to retrieve and update SCIM resources.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2-5",
@@ -2256,7 +2256,7 @@
     ],
     "text": "For example, while a browser session may have been established via HTTP cookie or TLS client authentication, the unique client MUST be mapped to a security subject (e.g., User).",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2-6",
@@ -2267,7 +2267,7 @@
     ],
     "text": "When processing requests, the service provider SHOULD consider the subject performing the request and whether or not the action is appropriate given the subject and the resource affected by the request.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2.1-1",
@@ -2278,7 +2278,7 @@
     ],
     "text": "When using bearer tokens or PoP tokens that represent an authorization grant, such as a grant issued by OAuth (see [RFC6749]), implementers SHOULD consider the type of authorization granted, any authorized scopes (see Section 3.3 of [RFC6749]), and the security subject(s) that SHOULD be mapped from the authorization when considering local access control rules.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2.1-2",
@@ -2289,7 +2289,7 @@
     ],
     "text": "When using OAuth authorization tokens, implementers MUST take into account the threats and countermeasures related to the use of client authorizations, as documented in Section 8 of [RFC7521].",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-2.1-3",
@@ -2300,7 +2300,7 @@
     ],
     "text": "When using other token formats or frameworks, implementers MUST take into account similar threats and countermeasures, especially those documented by the relevant specifications.",
     "status": "application",
-    "reason": "Authentication and access control: the application adds them to the router as a layer."
+    "reason": "Authentication and access control: the application checks them before it calls the service."
   },
   {
     "id": "7644-3.1-1",
@@ -2612,7 +2612,7 @@
     ],
     "text": "A query against a server root indicates that all resources within the server SHALL be included, subject to filtering.",
     "status": "out-of-scope",
-    "reason": "The router does not serve queries from the server root yet."
+    "reason": "The service does not serve queries from the server root yet."
   },
   {
     "id": "7644-3.4.2.1-2",
@@ -2623,7 +2623,7 @@
     ],
     "text": "If a SCIM service provider determines that too many results would be returned (e.g., because a client queried a resource type endpoint or the server base URI), the server SHALL reject the request by returning an HTTP response with HTTP status code 400 (Bad Request) and JSON attribute \"scimType\" set to \"tooMany\" (see Table 9).",
     "status": "out-of-scope",
-    "reason": "The router pages every list with the page sizes of its config; it never finds that too many results would be returned."
+    "reason": "The service pages every list with the page sizes of its config; it never finds that too many results would be returned."
   },
   {
     "id": "7644-3.4.2.1-3",
@@ -2634,7 +2634,7 @@
     ],
     "text": "When processing query operations using endpoints that include more than one SCIM resource type (e.g., a query from the server root endpoint), filters MUST be processed as outlined in Section 3.4.2.2.",
     "status": "out-of-scope",
-    "reason": "The router does not serve queries from the server root yet."
+    "reason": "The service does not serve queries from the server root yet."
   },
   {
     "id": "7644-3.4.2.1-4",
@@ -3028,7 +3028,7 @@
     ],
     "text": "The inclusion of \"/.search\" on the end of a valid SCIM endpoint SHALL be used to indicate that the HTTP POST verb is intended to be a query operation.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-2",
@@ -3039,7 +3039,7 @@
     ],
     "text": "Query requests MUST be identified using the following URI: \"urn:ietf:params:scim:api:messages:2.0:SearchRequest\".",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-3",
@@ -3050,7 +3050,7 @@
     ],
     "text": "Attribute names MUST be in standard attribute notation (Section 3.10) form.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-4",
@@ -3061,7 +3061,7 @@
     ],
     "text": "This parameter SHALL have no effect on attributes whose schema \"returned\" setting is \"always\" (see Sections 2.2 and 7 of [RFC7643]).",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-5",
@@ -3072,7 +3072,7 @@
     ],
     "text": "Attribute names MUST be in standard attribute notation (Section 3.10) form.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-6",
@@ -3083,7 +3083,7 @@
     ],
     "text": "The filter string MUST be a valid filter (Section 3.4.2.2) expression.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-7",
@@ -3094,7 +3094,7 @@
     ],
     "text": "sortBy  A string indicating the attribute whose value SHALL be used to order the returned responses.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.4.3-8",
@@ -3105,7 +3105,7 @@
     ],
     "text": "The \"sortBy\" attribute MUST be in standard attribute notation (Section 3.10) form.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /.search yet (it answers 501)."
+    "reason": "The service does not serve /.search yet (it answers 501)."
   },
   {
     "id": "7644-3.5-1",
@@ -3229,7 +3229,7 @@
     ],
     "text": "If an attribute is \"required\", clients MUST specify the attribute in the PUT request.",
     "status": "client",
-    "reason": "A rule for the SCIM client; the router refuses a body without a required attribute."
+    "reason": "A rule for the SCIM client; the service refuses a body without a required attribute."
   },
   {
     "id": "7644-3.5.2-1",
@@ -3737,7 +3737,7 @@
     "text": "REQUIRED.",
     "context": "Operations Defines operations within a bulk job. Each operation corresponds to a single HTTP request against a resource endpoint.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-2",
@@ -3749,7 +3749,7 @@
     "text": "REQUIRED.",
     "context": "method  The HTTP method of the current operation. Possible values are \"POST\", \"PUT\", \"PATCH\", or \"DELETE\".",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-3",
@@ -3761,7 +3761,7 @@
     "text": "REQUIRED when \"method\" is \"POST\".",
     "context": "bulkId  The transient identifier of a newly created resource, unique within a bulk request and created by the client. The bulkId serves as a surrogate resource id enabling clients to uniquely identify newly created resources in the response and cross-reference new resources in and across operations within a bulk request.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-4",
@@ -3773,7 +3773,7 @@
     "text": "REQUIRED in a request.",
     "context": "path  The resource's relative path to the SCIM service provider's root. If \"method\" is \"POST\", the value must specify a resource type endpoint, e.g., /Users or /Groups, whereas all other \"method\" values must specify the path to a specific resource, e.g., /Users/2819c223-7f76-453a-919d-413861904646.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-5",
@@ -3784,7 +3784,7 @@
     ],
     "text": "REQUIRED in a request when \"method\" is \"POST\", \"PUT\", or \"PATCH\".",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-6",
@@ -3795,7 +3795,7 @@
     ],
     "text": "REQUIRED in a response, except in the event of a POST failure.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-7",
@@ -3806,7 +3806,7 @@
     ],
     "text": "When indicating a response with an HTTP status other than a 200-series response, the response body MUST be included.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-8",
@@ -3817,7 +3817,7 @@
     ],
     "text": "When indicating an error, the \"response\" attribute MUST contain the detail error response as per Section 3.12.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-9",
@@ -3828,7 +3828,7 @@
     ],
     "text": "If a bulk job is processed successfully, HTTP response code 200 OK MUST be returned; otherwise, an appropriate HTTP error code MUST be returned.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-10",
@@ -3839,7 +3839,7 @@
     ],
     "text": "The service provider MUST continue performing as many changes as possible and disregard partial failures.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-11",
@@ -3850,7 +3850,7 @@
     ],
     "text": "The service provider MUST return the same \"bulkId\" together with the newly created resource.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7-12",
@@ -3861,7 +3861,7 @@
     ],
     "text": "When doing so, the service provider MUST ensure that the client's intent is preserved and the same stateful result is achieved as for.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.1-1",
@@ -3872,7 +3872,7 @@
     ],
     "text": "The service provider MUST try to resolve circular cross-references between resources in a single bulk job but MAY stop after a failed attempt and instead return HTTP status code 409 (Conflict).",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.2-1",
@@ -3883,7 +3883,7 @@
     ],
     "text": "The service provider MUST replace the string \"bulkId:qwerty\" with the permanent resource id once created.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.2-2",
@@ -3894,7 +3894,7 @@
     ],
     "text": "Extensions that include references to other resources MUST be handled in the same way by the service provider.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.3-1",
@@ -3905,7 +3905,7 @@
     ],
     "text": "The service provider response MUST include the result of all processed operations.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.3-2",
@@ -3916,7 +3916,7 @@
     ],
     "text": "A \"location\" attribute that includes the resource's endpoint MUST be returned for all operations except for failed POST operations (which have no location).",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.3-3",
@@ -3927,7 +3927,7 @@
     ],
     "text": "The status attribute MUST include the code attribute that holds the HTTP response code that would have been returned if a single HTTP request would have been used.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.3-4",
@@ -3938,7 +3938,7 @@
     ],
     "text": "If an error occurred, the status MUST also include the description attribute containing a human-readable explanation of the error.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.4-1",
@@ -3949,7 +3949,7 @@
     ],
     "text": "The service provider MUST define the maximum number of operations and maximum payload size a client may send in a single request.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.4-2",
@@ -3960,7 +3960,7 @@
     ],
     "text": "If either limit is exceeded, the service provider MUST return HTTP response code 413 (Payload Too Large).",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.7.4-3",
@@ -3971,7 +3971,7 @@
     ],
     "text": "The returned response MUST specify the limit exceeded in the body of the error response.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Bulk yet."
+    "reason": "The service does not serve /Bulk yet."
   },
   {
     "id": "7644-3.8-1",
@@ -4078,7 +4078,7 @@
     "status": "covered",
     "conformance": "strict",
     "tests": [
-      "axum::answers_501_404_or_405_with_a_scim_error_for_what_it_does_not_serve"
+      "service::answers_501_404_or_405_with_a_scim_error_for_what_it_does_not_serve"
     ]
   },
   {
@@ -4090,7 +4090,7 @@
     ],
     "text": "In any response, the HTTP \"Location\" header MUST be the permanent location of the aliased resource associated with the authenticated subject.",
     "status": "out-of-scope",
-    "reason": "The router does not serve /Me yet."
+    "reason": "The service does not serve /Me yet."
   },
   {
     "id": "7644-3.12-1",
@@ -4196,7 +4196,7 @@
     ],
     "text": "If specified, the version identifier MUST appear in the URL path immediately preceding the resource endpoint and conform to the following scheme: the character 'v' followed by the desired SCIM version number, e.g., a version 'v2' User request is specified as /v2/Users.",
     "status": "application",
-    "reason": "The application mounts the router under its base URI, which holds the version, such as /scim/v2."
+    "reason": "The application mounts the service under its base URI, which holds the version, such as /scim/v2."
   },
   {
     "id": "7644-3.13-2",
@@ -4207,7 +4207,7 @@
     ],
     "text": "When specified, service providers MUST perform the operation using the desired version or reject the request.",
     "status": "application",
-    "reason": "The application mounts the router under its base URI, which holds the version, such as /scim/v2."
+    "reason": "The application mounts the service under its base URI, which holds the version, such as /scim/v2."
   },
   {
     "id": "7644-3.13-3",
@@ -4218,7 +4218,7 @@
     ],
     "text": "When omitted, service providers SHOULD perform the operation using the most recent SCIM protocol version supported by the service provider.",
     "status": "application",
-    "reason": "The application mounts the router under its base URI, which holds the version, such as /scim/v2."
+    "reason": "The application mounts the service under its base URI, which holds the version, such as /scim/v2."
   },
   {
     "id": "7644-3.14-1",
@@ -4230,7 +4230,7 @@
     ],
     "text": "When supported, SCIM ETags MUST be specified as an HTTP header and SHOULD be specified within the 'version' attribute contained in the resource's 'meta' attribute.",
     "status": "out-of-scope",
-    "reason": "The router gives no ETag yet (etag.supported is false)."
+    "reason": "The service gives no ETag yet (etag.supported is false)."
   },
   {
     "id": "7644-4-1",
@@ -4521,7 +4521,7 @@
     "status": "covered",
     "conformance": "strict",
     "tests": [
-      "axum::answers_in_application_scim_json_whatever_the_status"
+      "service::answers_in_application_scim_json_whatever_the_status"
     ]
   },
   {
@@ -4533,7 +4533,7 @@
     ],
     "text": "The cursor value MUST be     | |           | empty or omitted for the first request of a cursor- | |           | paginated query.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-2-2",
@@ -4561,7 +4561,7 @@
     "conformance": "strict",
     "tests": [
       "query::pagination::tests::caps_count_to_max_page_size",
-      "axum::pages_the_users_with_the_page_sizes_of_the_config"
+      "service::pages_the_users_with_the_page_sizes_of_the_config"
     ]
   },
   {
@@ -4573,7 +4573,7 @@
     ],
     "text": "Service providers supporting cursor- | |                | based pagination MUST include nextCursor in    | |                | all paged query responses except when          | |                | returning the last page. nextCursor MUST be    | |                | omitted from a response only to indicate that  | |                | there are no more result pages.                | +----------------+------------------------------------------------+ | previousCursor | A cursor value string that MAY be used in a    | |                | subsequent request to obtain the previous page | |                | of results.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-2-5",
@@ -4584,7 +4584,7 @@
     ],
     "text": "Returning previousCursor is       | |                | OPTIONAL.  previousCursor MUST NOT be returned | |                | with the first page.                           | +----------------+------------------------------------------------+.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-2-6",
@@ -4621,7 +4621,7 @@
     ],
     "text": "Cursor | GET (Section  | |               | value SHOULD be empty to request | 3.4.2 of      | |               | the first page and set to the    | [RFC7644])    | |               | nextCursor or previousCursor     |               | |               | value for subsequent queries.    |               | +---------------+----------------------------------+---------------+ | expiredCursor | Cursor has expired.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-2.4-1",
@@ -4632,7 +4632,7 @@
     ],
     "text": "Additionally, service providers supporting both pagination methods MUST choose a default pagination method to use when responding to requests that have not specified a pagination query parameter.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-4-1",
@@ -4643,7 +4643,7 @@
     ],
     "text": "A SCIM service provider implementing cursor-based pagination SHOULD include the following additional attribute in a JSON document returned by the /ServiceProviderConfig endpoint:.",
     "status": "out-of-scope",
-    "reason": "The router serves index-based pagination only; cursor-based pagination is not implemented."
+    "reason": "The service serves index-based pagination only; cursor-based pagination is not implemented."
   },
   {
     "id": "9865-4-2",

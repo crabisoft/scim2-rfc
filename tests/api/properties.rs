@@ -220,23 +220,23 @@ proptest! {
             .map_err(|error| TestCaseError::fail(error.to_string()))?;
         let status = runtime
             .block_on(async {
-                use tower::ServiceExt;
-                let router = scim2_rfc::ScimRouter::new(
+                use scim2_rfc::bytes::Bytes;
+                use scim2_rfc::http::Request;
+                let server = crate::transport::Server::direct(scim2_rfc::ScimService::new(
                     crate::support::Users::default(),
                     crate::support::Groups::default(),
                     "https://example.com/scim/v2",
-                )
-                .into_router();
-                let seed = axum::http::Request::builder()
+                ));
+                let seed = Request::builder()
                     .method("POST")
                     .uri("/Users")
-                    .body(axum::body::Body::from(json!({ "userName": "bjensen" }).to_string()))?;
-                router.clone().oneshot(seed).await?;
-                let request = axum::http::Request::builder()
+                    .body(Bytes::from(json!({ "userName": "bjensen" }).to_string()))?;
+                server.send(seed).await?;
+                let request = Request::builder()
                     .method(method)
                     .uri(format!("{path}?{query}"))
-                    .body(axum::body::Body::from(body.to_string()))?;
-                let response = router.oneshot(request).await?;
+                    .body(Bytes::from(body.to_string()))?;
+                let response = server.send(request).await?;
                 Ok::<_, Box<dyn std::error::Error>>(response.status())
             })
             .map_err(|error| TestCaseError::fail(error.to_string()))?;

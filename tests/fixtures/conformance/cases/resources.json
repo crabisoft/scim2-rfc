@@ -372,7 +372,7 @@
     ],
     "conformance": "deviation",
     "store": "spaced-ids",
-    "reason": "Limit: the router puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.",
+    "reason": "Limit: the service puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.",
     "request": {
       "method": "POST",
       "path": "/Users",

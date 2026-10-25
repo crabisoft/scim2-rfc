@@ -6,7 +6,7 @@
       "7643-2.1-1"
     ],
     "conformance": "deviation",
-    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the router writes the schemas that the attributes use.",
+    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the service writes the schemas that the attributes use.",
     "request": {
       "method": "POST",
       "path": "/Users",

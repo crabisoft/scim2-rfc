@@ -28,7 +28,7 @@ impl<T> ListResponse<T> {
     }
 
     // Changes each resource of the page, or returns the first error.
-    #[cfg(feature = "axum")]
+    #[cfg(feature = "http")]
     pub(crate) fn try_map<R, E>(
         self,
         change: impl FnMut(T) -> Result<R, E>,

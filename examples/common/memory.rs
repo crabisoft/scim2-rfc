@@ -1,29 +1,93 @@
-//! A SCIM server with stores in memory.
-//!
-//! Run it with `SCIM_TOKEN=secret cargo run --example memory_server`, then
-//! call `http://localhost:8080/scim/v2/Users` with the header
-//! `Authorization: Bearer secret`. `PORT` changes the port, and `BASE_URL`
-//! the URL that the answers give in `meta.location`, such as the public URL
-//! of a tunnel.
+//! What the three example servers share: stores in memory, their settings
+//! and the check of the bearer token.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use axum::Router;
-use axum::extract::Request;
-use axum::http::{StatusCode, header};
-use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use scim2_rfc::bytes::Bytes;
 use scim2_rfc::{
     AuthenticationScheme, AuthenticationSchemeType, Error, Group, ListQuery, Listed, PageSizes,
-    PreparedUser, ResourceId, ScimErrorResponse, ScimGroupStore, ScimRouter, ScimUser,
-    ScimUserStore, ServiceProviderConfig, UserNameKey,
+    PreparedUser, ResourceId, ScimErrorResponse, ScimGroupStore, ScimService, ScimUser,
+    ScimUserStore, ServiceProviderConfig, UserNameKey, http,
 };
 
-// The users, with the comparison key of each user name, which stays unique.
-#[derive(Default)]
-struct MemoryUsers {
-    users: Mutex<Vec<(ScimUser, UserNameKey)>>,
-    issued: Mutex<u64>,
+/// The path under which the servers serve the SCIM endpoints.
+pub(crate) const PREFIX: &str = "/scim/v2";
+
+/// The settings of a server, from the environment: `SCIM_TOKEN` (the
+/// bearer token, required), `PORT` (8080 by default) and `BASE_URL` (the URL
+/// that the answers give in `meta.location`, such as the public URL of a
+/// tunnel).
+pub(crate) struct Settings {
+    pub(crate) token: String,
+    pub(crate) port: u16,
+    pub(crate) base_url: String,
+}
+
+impl Settings {
+    pub(crate) fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
+        let token =
+            std::env::var("SCIM_TOKEN").map_err(|_| "set SCIM_TOKEN to the bearer token")?;
+        let port = match std::env::var("PORT") {
+            Ok(port) => port.parse()?,
+            Err(_) => 8080,
+        };
+        let base_url = std::env::var("BASE_URL")
+            .unwrap_or_else(|_| format!("http://localhost:{port}{PREFIX}"));
+        Ok(Self {
+            token,
+            port,
+            base_url,
+        })
+    }
+}
+
+/// Returns a service on stores in memory, which announces the bearer token
+/// and the features that the crate serves.
+pub(crate) fn memory_service(base_url: &str) -> ScimService<MemoryUsers, MemoryGroups> {
+    let mut config = ServiceProviderConfig::new(
+        vec![AuthenticationScheme::new(
+            AuthenticationSchemeType::OAuthBearerToken,
+            "OAuth Bearer Token",
+            "Authentication scheme using the OAuth Bearer Token Standard",
+        )],
+        PageSizes::new(100, 1000),
+    );
+    config.patch.supported = true;
+    config.filter.supported = true;
+    config.sort.supported = true;
+    ScimService::new(MemoryUsers::default(), MemoryGroups::default(), base_url)
+        .service_provider_config(config)
+}
+
+/// Returns `true` when the "Authorization" header carries the bearer token.
+pub(crate) fn is_authorized(authorization: Option<&[u8]>, token: &str) -> bool {
+    authorization == Some(format!("Bearer {token}").as_bytes())
+}
+
+/// Returns the SCIM error 401 for a request without the bearer token.
+pub(crate) fn unauthorized() -> http::Response<Bytes> {
+    let error = ScimErrorResponse::new(401, None, "a valid bearer token is required");
+    let body = serde_json::to_vec(&error).unwrap_or_default();
+    let mut response = http::Response::new(Bytes::from(body));
+    *response.status_mut() = http::StatusCode::UNAUTHORIZED;
+    let headers = response.headers_mut();
+    headers.insert(
+        http::header::WWW_AUTHENTICATE,
+        http::HeaderValue::from_static("Bearer"),
+    );
+    headers.insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("application/scim+json"),
+    );
+    response
+}
+
+/// The users, with the comparison key of each user name, which stays
+/// unique. A clone shares the users of the original.
+#[derive(Default, Clone)]
+pub(crate) struct MemoryUsers {
+    users: Arc<Mutex<Vec<(ScimUser, UserNameKey)>>>,
+    issued: Arc<Mutex<u64>>,
 }
 
 fn poisoned<T>(_: T) -> Error {
@@ -92,10 +156,11 @@ impl ScimUserStore for MemoryUsers {
     }
 }
 
-#[derive(Default)]
-struct MemoryGroups {
-    groups: Mutex<Vec<Group>>,
-    issued: Mutex<u64>,
+/// The groups.
+#[derive(Default, Clone)]
+pub(crate) struct MemoryGroups {
+    groups: Arc<Mutex<Vec<Group>>>,
+    issued: Arc<Mutex<u64>>,
 }
 
 impl ScimGroupStore for MemoryGroups {
@@ -143,60 +208,4 @@ impl ScimGroupStore for MemoryGroups {
         }
         Ok(())
     }
-}
-
-// Lets through the requests that carry the bearer token of SCIM_TOKEN.
-async fn authenticate(token: String, request: Request, next: Next) -> Response {
-    let expected = format!("Bearer {token}");
-    let given = request
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok());
-    if given == Some(expected.as_str()) {
-        return next.run(request).await;
-    }
-    let error = ScimErrorResponse::new(401, None, "a valid bearer token is required");
-    let headers = [(header::WWW_AUTHENTICATE, "Bearer")];
-    match serde_json::to_vec(&error) {
-        Ok(body) => (
-            StatusCode::UNAUTHORIZED,
-            headers,
-            [(header::CONTENT_TYPE, "application/scim+json")],
-            body,
-        )
-            .into_response(),
-        Err(_) => (StatusCode::UNAUTHORIZED, headers).into_response(),
-    }
-}
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let token = std::env::var("SCIM_TOKEN").map_err(|_| "set SCIM_TOKEN to the bearer token")?;
-    let port = std::env::var("PORT").unwrap_or_else(|_| "8080".to_owned());
-    let base_url =
-        std::env::var("BASE_URL").unwrap_or_else(|_| format!("http://localhost:{port}/scim/v2"));
-
-    let mut config = ServiceProviderConfig::new(
-        vec![AuthenticationScheme::new(
-            AuthenticationSchemeType::OAuthBearerToken,
-            "OAuth Bearer Token",
-            "Authentication scheme using the OAuth Bearer Token Standard",
-        )],
-        PageSizes::new(100, 1000),
-    );
-    config.patch.supported = true;
-    config.filter.supported = true;
-    config.sort.supported = true;
-    let scim = ScimRouter::new(MemoryUsers::default(), MemoryGroups::default(), &base_url)
-        .service_provider_config(config)
-        .into_router()
-        .layer(middleware::from_fn(move |request, next| {
-            authenticate(token.clone(), request, next)
-        }));
-    let app = Router::new().nest("/scim/v2", scim);
-
-    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await?;
-    println!("SCIM server on {base_url}");
-    axum::serve(listener, app).await?;
-    Ok(())
 }

@@ -1,46 +1,46 @@
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use ::axum::extract::{Path, Query, State};
-use ::axum::http::{StatusCode, header};
-use ::axum::response::Response;
+use bytes::Bytes;
+use http::{Response, StatusCode, header};
 use serde_json::Value;
 
-use super::ScimRouter;
-use super::message::{located, scim_error, scim_json};
-use crate::{
-    Error, ListResponse, ResourceType, Schema, ScimErrorResponse, ScimGroupStore, ScimUserStore,
-};
+use super::ScimService;
+use super::message::{Parameters, located, scim_error, scim_json};
+use crate::{Error, ListResponse, ResourceType, Schema, ScimErrorResponse};
 
-// A resource of the discovery endpoints (RFC 7644 §4), as the router serves
+// A resource of the discovery endpoints (RFC 7644 §4), as the service serves
 // it: its JSON form, with its "meta" attributes, and its location.
 struct Discovered {
     resource: Value,
     location: String,
 }
 
-impl<U, G> ScimRouter<U, G> {
-    // The resource types that the router serves.
+impl<U, G> ScimService<U, G> {
+    // The resource types that the service serves.
     fn resource_types(&self) -> Result<Vec<(String, Discovered)>, Error> {
-        [&self.user_definition, &self.group_definition]
-            .into_iter()
-            .map(|definition| {
-                let resource_type: &ResourceType = definition.resource_type();
-                let id = resource_type
-                    .id
-                    .clone()
-                    .unwrap_or_else(|| resource_type.name.clone());
-                let discovered =
-                    self.discovered(resource_type, "ResourceType", "ResourceTypes", &id)?;
-                Ok((id, discovered))
-            })
-            .collect()
+        [
+            &self.settings.user_definition,
+            &self.settings.group_definition,
+        ]
+        .into_iter()
+        .map(|definition| {
+            let resource_type: &ResourceType = definition.resource_type();
+            let id = resource_type
+                .id
+                .clone()
+                .unwrap_or_else(|| resource_type.name.clone());
+            let discovered =
+                self.discovered(resource_type, "ResourceType", "ResourceTypes", &id)?;
+            Ok((id, discovered))
+        })
+        .collect()
     }
 
-    // The schemas of the resource types that the router serves, each once.
+    // The schemas of the resource types that the service serves, each once.
     fn schemas(&self) -> Result<Vec<(String, Discovered)>, Error> {
         let mut schemas: Vec<&Schema> = Vec::new();
-        for definition in [&self.user_definition, &self.group_definition] {
+        for definition in [
+            &self.settings.user_definition,
+            &self.settings.group_definition,
+        ] {
             for schema in std::iter::once(definition.core()).chain(definition.extensions()) {
                 if !schemas.iter().any(|known| known.id == schema.id) {
                     schemas.push(schema);
@@ -65,7 +65,7 @@ impl<U, G> ScimRouter<U, G> {
     ) -> Result<Discovered, Error> {
         let mut resource =
             serde_json::to_value(resource).map_err(|error| Error::Backend(Box::new(error)))?;
-        let location = format!("{}/{endpoint}/{id}", self.base_url);
+        let location = format!("{}/{endpoint}/{id}", self.settings.base_url);
         if let Some(members) = resource.as_object_mut() {
             members.insert(
                 "meta".into(),
@@ -76,57 +76,31 @@ impl<U, G> ScimRouter<U, G> {
     }
 }
 
-pub(super) async fn list_the_resource_types<U, G>(
-    State(router): State<Arc<ScimRouter<U, G>>>,
-    Query(parameters): Query<HashMap<String, String>>,
-) -> Response
-where
-    U: ScimUserStore + Send + 'static,
-    G: ScimGroupStore + Send + 'static,
-{
-    list(&parameters, router.resource_types())
-}
+impl<U, G> ScimService<U, G> {
+    pub(super) fn list_the_resource_types(&self, parameters: &Parameters) -> Response<Bytes> {
+        list(parameters, self.resource_types())
+    }
 
-pub(super) async fn get_a_resource_type<U, G>(
-    State(router): State<Arc<ScimRouter<U, G>>>,
-    Path(id): Path<String>,
-) -> Response
-where
-    U: ScimUserStore + Send + 'static,
-    G: ScimGroupStore + Send + 'static,
-{
-    get(&id, router.resource_types())
-}
+    pub(super) fn get_a_resource_type(&self, id: &str) -> Response<Bytes> {
+        get(id, self.resource_types())
+    }
 
-pub(super) async fn list_the_schemas<U, G>(
-    State(router): State<Arc<ScimRouter<U, G>>>,
-    Query(parameters): Query<HashMap<String, String>>,
-) -> Response
-where
-    U: ScimUserStore + Send + 'static,
-    G: ScimGroupStore + Send + 'static,
-{
-    list(&parameters, router.schemas())
-}
+    pub(super) fn list_the_schemas(&self, parameters: &Parameters) -> Response<Bytes> {
+        list(parameters, self.schemas())
+    }
 
-pub(super) async fn get_a_schema<U, G>(
-    State(router): State<Arc<ScimRouter<U, G>>>,
-    Path(id): Path<String>,
-) -> Response
-where
-    U: ScimUserStore + Send + 'static,
-    G: ScimGroupStore + Send + 'static,
-{
-    get(&id, router.schemas())
+    pub(super) fn get_a_schema(&self, id: &str) -> Response<Bytes> {
+        get(id, self.schemas())
+    }
 }
 
 // RFC 7644 §4: the discovery endpoints answer a list in the ListResponse
 // form and ignore the query parameters, but a filter "SHOULD" get a 403, so
 // that a client does not take its conditions as true.
 fn list(
-    parameters: &HashMap<String, String>,
+    parameters: &Parameters,
     resources: Result<Vec<(String, Discovered)>, Error>,
-) -> Response {
+) -> Response<Bytes> {
     if parameters.contains_key("filter") {
         let error =
             ScimErrorResponse::new(403, None, "the discovery endpoints do not support filters");
@@ -147,7 +121,7 @@ fn list(
     }
 }
 
-fn get(id: &str, resources: Result<Vec<(String, Discovered)>, Error>) -> Response {
+fn get(id: &str, resources: Result<Vec<(String, Discovered)>, Error>) -> Response<Bytes> {
     let found = resources.and_then(|resources| {
         resources
             .into_iter()

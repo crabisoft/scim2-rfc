@@ -9,7 +9,11 @@ use std::collections::HashSet;
 
 use serde::Deserialize;
 
+use scim2_rfc::ScimService;
+use scim2_rfc::bytes::Bytes;
+
 use crate::support::{FailingUsers, Groups, SpacedIdUsers, Users};
+use crate::transport::{Server, Transport};
 
 const REQUIREMENTS: &str = include_str!("../fixtures/conformance/requirements.json");
 
@@ -128,7 +132,7 @@ fn counts_the_requirements_not_yet_classified() -> serde_json::Result<()> {
 const CASES: &str = "tests/fixtures/conformance/cases";
 const BASE_URL: &str = "https://example.com/scim/v2";
 
-// A request, then the answer that the RFCs expect from the router.
+// A request, then the answer that the RFCs expect from the service.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Case {
@@ -206,21 +210,18 @@ fn cases() -> Result<Vec<Case>, Box<dyn std::error::Error>> {
     Ok(cases)
 }
 
-// The answer of the router to a request.
+// The answer of the service to a request.
 struct Answer {
     status: u16,
-    headers: axum::http::HeaderMap,
+    headers: scim2_rfc::http::HeaderMap,
     body: serde_json::Value,
 }
 
 async fn send(
-    router: &axum::Router,
+    server: &Server,
     request: &CaseRequest,
 ) -> Result<Answer, Box<dyn std::error::Error>> {
-    use http_body_util::BodyExt;
-    use tower::ServiceExt;
-
-    let mut builder = axum::http::Request::builder()
+    let mut builder = scim2_rfc::http::Request::builder()
         .method(request.method.as_str())
         .uri(request.path.as_str());
     for (name, value) in &request.headers {
@@ -229,13 +230,13 @@ async fn send(
     let request = match &request.body {
         Some(body) => builder
             .header("content-type", "application/scim+json")
-            .body(axum::body::Body::from(body.to_string()))?,
-        None => builder.body(axum::body::Body::empty())?,
+            .body(Bytes::from(body.to_string()))?,
+        None => builder.body(Bytes::new())?,
     };
-    let response = router.clone().oneshot(request).await?;
+    let response = server.send(request).await?;
     let status = response.status().as_u16();
     let headers = response.headers().clone();
-    let bytes = response.into_body().collect().await?.to_bytes();
+    let bytes = response.into_body();
     let body = if bytes.is_empty() {
         serde_json::Value::Null
     } else {
@@ -312,45 +313,74 @@ fn judge(expected: &Expected, answer: &Answer) -> Option<String> {
         .map(|pointer| format!("{pointer} is present"))
 }
 
-#[tokio::test]
-async fn gives_the_expected_answer_to_every_case() -> Result<(), Box<dyn std::error::Error>> {
+// Returns the cases whose answer through `transport` is not the expected
+// one, with the reason.
+async fn failures_through(transport: Transport) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let mut failures = Vec::new();
     for case in cases()? {
-        let router = match case.store.as_deref() {
-            None => scim2_rfc::ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-                .into_router(),
+        let server = match case.store.as_deref() {
+            None => {
+                let service = ScimService::new(Users::default(), Groups::default(), BASE_URL);
+                transport.serve(service).await
+            }
             Some("spaced-ids") => {
-                scim2_rfc::ScimRouter::new(SpacedIdUsers::default(), Groups::default(), BASE_URL)
-                    .into_router()
+                let service =
+                    ScimService::new(SpacedIdUsers::default(), Groups::default(), BASE_URL);
+                transport.serve(service).await
             }
             Some("failing") => {
-                scim2_rfc::ScimRouter::new(FailingUsers, Groups::default(), BASE_URL).into_router()
+                let service = ScimService::new(FailingUsers, Groups::default(), BASE_URL);
+                transport.serve(service).await
             }
-            Some(other) => panic!("{}: unknown store {other}", case.id),
+            Some(other) => return Err(format!("{}: unknown store {other}", case.id).into()),
         };
         for given in &case.given {
-            let answer = send(&router, given).await?;
+            let answer = send(&server, given).await?;
             assert!(
                 answer.status < 400,
-                "{}: a given request failed: {}",
+                "{} through {}: a given request failed: {}",
                 case.id,
+                server.name(),
                 answer.body
             );
         }
         let (Some(request), Some(expected)) = (&case.request, &case.expected) else {
             continue;
         };
-        let answer = send(&router, request).await?;
+        let answer = send(&server, request).await?;
         if let Some(reason) = judge(expected, &answer) {
-            failures.push(format!("{}: {reason}", case.id));
+            failures.push(format!("{} through {}: {reason}", case.id, server.name()));
         }
         // A deviation answers something else than the letter of the RFCs.
         if let Some(letter) = &case.letter {
             if judge(letter, &answer).is_none() {
-                failures.push(format!("{}: gives the answer of the letter", case.id));
+                failures.push(format!(
+                    "{} through {}: gives the answer of the letter",
+                    case.id,
+                    server.name()
+                ));
             }
         }
     }
+    Ok(failures)
+}
+
+#[tokio::test]
+async fn gives_the_expected_answer_to_every_case() -> Result<(), Box<dyn std::error::Error>> {
+    let mut failures = Vec::new();
+    for transport in [Transport::Direct, Transport::Axum, Transport::Warp] {
+        failures.append(&mut failures_through(transport).await?);
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}
+
+// actix-web runs its services on its own runtime.
+#[actix_web::test]
+async fn gives_the_expected_answer_to_every_case_through_actix_web()
+-> Result<(), Box<dyn std::error::Error>> {
+    let failures = failures_through(Transport::ActixWeb).await?;
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())

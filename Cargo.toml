@@ -15,33 +15,51 @@ publish = false
 all-features = true
 
 [dependencies]
-axum = { version = "0.8.9", default-features = false, features = ["query"], optional = true }
+bytes = { version = "1", optional = true }
+form_urlencoded = { version = "1", optional = true }
+http = { version = "1", optional = true }
+http-body = { version = "1", optional = true }
+http-body-util = { version = "0.1", optional = true }
 jiff = { version = "1.0.3", default-features = false, features = ["std"] }
+percent-encoding = { version = "2", optional = true }
 precis-core = "0.2.0"
 precis-profiles = "0.2.0"
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
+tower-service = { version = "0.3", optional = true }
 unicode-normalization = "0.1.26"
 winnow = { version = "1.0.5", default-features = false, features = ["std", "ascii"] }
 
 [features]
-default = ["axum"]
-# The HTTP adapter: a Router that serves the SCIM endpoints.
-axum = ["dep:axum"]
+# ScimService: serves the SCIM endpoints with the types of the http crate.
+http = ["dep:bytes", "dep:form_urlencoded", "dep:http", "dep:percent-encoding"]
+# ScimService as a tower Service, for the frameworks built on tower.
+tower = ["http", "dep:http-body", "dep:http-body-util", "dep:tower-service"]
 
 [dev-dependencies]
-# The example server needs axum::serve, which the library does not.
-axum = { version = "0.8.9", default-features = false, features = ["http1", "query", "tokio"] }
+# The examples and the tests serve ScimService with three frameworks.
+actix-web = { version = "4.12.1", default-features = false, features = ["macros"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+futures-util = { version = "0.3", default-features = false }
 http-body-util = "0.1.5"
 proptest = "1.11.0"
 tokio = { version = "1.54.1", features = ["macros", "net", "rt", "rt-multi-thread"] }
 tower = { version = "0.5.3", features = ["util"] }
+warp = { version = "0.4.4", features = ["server", "test"] }
 
 [[example]]
-name = "memory_server"
-required-features = ["axum"]
+name = "axum"
+required-features = ["tower"]
+
+[[example]]
+name = "actix_web"
+required-features = ["http"]
+
+[[example]]
+name = "warp"
+required-features = ["http"]
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -68,7 +68,7 @@ cases. Do not edit it: run
 
 > SCIM resources are represented in JSON [RFC7159] format and MUST specify schema via the "schemas" attribute per Section 3.
 
-A resource read without "schemas", or with an empty one, is accepted; the router writes the schemas that the attributes use.
+A resource read without "schemas", or with an empty one, is accepted; the service writes the schemas that the attributes use.
 
 - `create-without-schemas`: the crate answers 201; the letter answers 400.
 
@@ -92,7 +92,7 @@ Limit: a creation keeps the values as sent, several "primary" true values includ
 
 > "Schemas" Attribute The "schemas" attribute is a REQUIRED attribute and is an array of Strings containing URIs that are used to indicate the namespaces of the SCIM schemas that define the attributes present in the current JSON structure.
 
-A resource read without "schemas", or with an empty one, is accepted; the router writes the schemas that the attributes use.
+A resource read without "schemas", or with an empty one, is accepted; the service writes the schemas that the attributes use.
 
 - `create-without-schemas`: the crate answers 201; the letter answers 400.
 
@@ -132,7 +132,7 @@ Limit: the crate does not decode certificates; a value that holds several certif
 
 > Implementers MUST percent-encode URLs as described in Section 2.1 of [RFC3986].
 
-Limit: the router puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.
+Limit: the service puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.
 
 - `create-with-an-id-to-encode`: the crate answers 201; the letter answers 201.
 

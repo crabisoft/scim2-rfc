@@ -1,19 +1,18 @@
-use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode, header};
-use http_body_util::BodyExt;
+use scim2_rfc::bytes::Bytes;
+use scim2_rfc::http::{HeaderMap, Method, Request, StatusCode, header};
 use scim2_rfc::{
     AuthenticationScheme, AuthenticationSchemeType, NfcLowercase, PageSizes, ResourceDefinition,
-    ResourceType, Schema, SchemaAttribute, SchemaExtension, ScimRouter, ServiceProviderConfig,
+    ResourceType, Schema, SchemaAttribute, SchemaExtension, ScimService, ServiceProviderConfig,
 };
 use serde_json::{Value, json};
-use tower::ServiceExt;
 
 use crate::support::{Groups, Users};
+use crate::transport::Server;
 
 const BASE_URL: &str = "https://example.com/scim/v2";
 const SCIM_JSON: &str = "application/scim+json";
 
-// The answer of the router to one request.
+// The answer of the service to one request.
 struct Answer {
     status: StatusCode,
     headers: HeaderMap,
@@ -22,7 +21,7 @@ struct Answer {
 
 // Sends a request without network, as a client would.
 async fn send(
-    router: &axum::Router,
+    server: &Server,
     method: Method,
     uri: &str,
     body: Option<Value>,
@@ -31,13 +30,13 @@ async fn send(
     let request = match body {
         Some(body) => request
             .header(header::CONTENT_TYPE, SCIM_JSON)
-            .body(Body::from(body.to_string()))?,
-        None => request.body(Body::empty())?,
+            .body(Bytes::from(body.to_string()))?,
+        None => request.body(Bytes::new())?,
     };
-    let response = router.clone().oneshot(request).await?;
+    let response = server.send(request).await?;
     let status = response.status();
     let headers = response.headers().clone();
-    let bytes = response.into_body().collect().await?.to_bytes();
+    let bytes = response.into_body();
     let body = if bytes.is_empty() {
         Value::Null
     } else {
@@ -60,11 +59,12 @@ async fn serves_the_service_provider_config() -> Result<(), Box<dyn std::error::
         )],
         PageSizes::new(20, 100),
     );
-    let router = ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-        .service_provider_config(config.clone())
-        .into_router();
+    let server = Server::direct(
+        ScimService::new(Users::default(), Groups::default(), BASE_URL)
+            .service_provider_config(config.clone()),
+    );
 
-    let answer = send(&router, Method::GET, "/ServiceProviderConfig", None).await?;
+    let answer = send(&server, Method::GET, "/ServiceProviderConfig", None).await?;
 
     assert_eq!(answer.status, StatusCode::OK);
     assert_eq!(
@@ -78,16 +78,20 @@ async fn serves_the_service_provider_config() -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-fn a_router() -> axum::Router {
-    ScimRouter::new(Users::default(), Groups::default(), BASE_URL).into_router()
+fn a_server() -> Server {
+    Server::direct(ScimService::new(
+        Users::default(),
+        Groups::default(),
+        BASE_URL,
+    ))
 }
 
 #[tokio::test]
 async fn creates_a_user_and_gives_its_location() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
 
     let answer = send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "bjensen" })),
@@ -115,7 +119,7 @@ async fn creates_a_user_and_gives_its_location() -> Result<(), Box<dyn std::erro
 
 // Sends a request whose body is a raw text.
 async fn send_text(
-    router: &axum::Router,
+    server: &Server,
     method: Method,
     uri: &str,
     content_type: &str,
@@ -125,11 +129,11 @@ async fn send_text(
         .method(method)
         .uri(uri)
         .header(header::CONTENT_TYPE, content_type)
-        .body(Body::from(body))?;
-    let response = router.clone().oneshot(request).await?;
+        .body(Bytes::from(body))?;
+    let response = server.send(request).await?;
     let status = response.status();
     let headers = response.headers().clone();
-    let bytes = response.into_body().collect().await?.to_bytes();
+    let bytes = response.into_body();
     let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     Ok(Answer {
         status,
@@ -158,9 +162,9 @@ fn assert_scim_error(answer: &Answer, status: StatusCode, scim_type: Option<&str
 #[tokio::test]
 async fn answers_a_scim_error_for_a_duplicate_or_a_body_that_is_not_json()
 -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "bjensen" })),
@@ -168,14 +172,14 @@ async fn answers_a_scim_error_for_a_duplicate_or_a_body_that_is_not_json()
     .await?;
 
     let duplicate = send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "BJensen" })),
     )
     .await?;
     let not_json = send_text(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         SCIM_JSON,
@@ -192,12 +196,12 @@ async fn answers_a_scim_error_for_a_duplicate_or_a_body_that_is_not_json()
 async fn accepts_application_scim_json_and_application_json()
 -> Result<(), Box<dyn std::error::Error>> {
     // RFC 7644 §3.8: "Servers MUST accept requests" in JSON.
-    let router = a_router();
+    let server = a_server();
     let body = |user_name: &str| json!({ "userName": user_name }).to_string();
 
-    let scim = send_text(&router, Method::POST, "/Users", SCIM_JSON, body("bjensen")).await?;
+    let scim = send_text(&server, Method::POST, "/Users", SCIM_JSON, body("bjensen")).await?;
     let json = send_text(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         "application/json",
@@ -213,15 +217,15 @@ async fn accepts_application_scim_json_and_application_json()
 #[tokio::test]
 async fn refuses_a_body_over_the_limit_with_a_scim_error() -> Result<(), Box<dyn std::error::Error>>
 {
-    let small = ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-        .max_body_bytes(100)
-        .into_router();
+    let small = Server::direct(
+        ScimService::new(Users::default(), Groups::default(), BASE_URL).max_body_bytes(100),
+    );
     let padding =
         |bytes: usize| json!({ "userName": "bjensen", "title": "x".repeat(bytes) }).to_string();
 
     let over_small = send_text(&small, Method::POST, "/Users", SCIM_JSON, padding(200)).await?;
     let over_default = send_text(
-        &a_router(),
+        &a_server(),
         Method::POST,
         "/Users",
         SCIM_JSON,
@@ -243,17 +247,17 @@ async fn refuses_a_body_over_the_limit_with_a_scim_error() -> Result<(), Box<dyn
 
 #[tokio::test]
 async fn gets_a_user_with_its_location_or_answers_404() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "bjensen" })),
     )
     .await?;
 
-    let found = send(&router, Method::GET, "/Users/user-1", None).await?;
-    let missing = send(&router, Method::GET, "/Users/user-9", None).await?;
+    let found = send(&server, Method::GET, "/Users/user-1", None).await?;
+    let missing = send(&server, Method::GET, "/Users/user-9", None).await?;
 
     // RFC 7643 §3.1: "meta.location" is the same as "Content-Location".
     let location = format!("{BASE_URL}/Users/user-1");
@@ -272,9 +276,9 @@ async fn gets_a_user_with_its_location_or_answers_404() -> Result<(), Box<dyn st
 
 #[tokio::test]
 async fn replaces_patches_and_deletes_a_user() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "bjensen" })),
@@ -282,14 +286,14 @@ async fn replaces_patches_and_deletes_a_user() -> Result<(), Box<dyn std::error:
     .await?;
 
     let replaced = send(
-        &router,
+        &server,
         Method::PUT,
         "/Users/user-1",
         Some(json!({ "userName": "bjensen", "title": "Tour Guide" })),
     )
     .await?;
     let patched = send(
-        &router,
+        &server,
         Method::PATCH,
         "/Users/user-1",
         Some(json!({
@@ -298,8 +302,8 @@ async fn replaces_patches_and_deletes_a_user() -> Result<(), Box<dyn std::error:
         })),
     )
     .await?;
-    let deleted = send(&router, Method::DELETE, "/Users/user-1", None).await?;
-    let after = send(&router, Method::GET, "/Users/user-1", None).await?;
+    let deleted = send(&server, Method::DELETE, "/Users/user-1", None).await?;
+    let after = send(&server, Method::GET, "/Users/user-1", None).await?;
 
     assert_eq!(replaced.status, StatusCode::OK);
     assert_eq!(replaced.body.get("title"), Some(&json!("Tour Guide")));
@@ -315,10 +319,10 @@ async fn replaces_patches_and_deletes_a_user() -> Result<(), Box<dyn std::error:
 
 #[tokio::test]
 async fn lists_the_users_that_match_a_query() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     for user_name in ["jsmith", "bjensen", "alice"] {
         send(
-            &router,
+            &server,
             Method::POST,
             "/Users",
             Some(json!({ "userName": user_name, "title": "Guide" })),
@@ -327,13 +331,13 @@ async fn lists_the_users_that_match_a_query() -> Result<(), Box<dyn std::error::
     }
 
     let page = send(
-        &router,
+        &server,
         Method::GET,
         "/Users?filter=title%20eq%20%22guide%22&sortBy=userName&startIndex=2&count=1",
         None,
     )
     .await?;
-    let bad = send(&router, Method::GET, "/Users?filter=title%20eq", None).await?;
+    let bad = send(&server, Method::GET, "/Users?filter=title%20eq", None).await?;
 
     assert_eq!(page.status, StatusCode::OK);
     assert_eq!(page.body.get("totalResults"), Some(&json!(3)));
@@ -353,12 +357,13 @@ async fn lists_the_users_that_match_a_query() -> Result<(), Box<dyn std::error::
 async fn pages_the_users_with_the_page_sizes_of_the_config()
 -> Result<(), Box<dyn std::error::Error>> {
     let config = ServiceProviderConfig::new(Vec::new(), PageSizes::new(1, 2));
-    let router = ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-        .service_provider_config(config)
-        .into_router();
+    let server = Server::direct(
+        ScimService::new(Users::default(), Groups::default(), BASE_URL)
+            .service_provider_config(config),
+    );
     for user_name in ["jsmith", "bjensen", "alice"] {
         send(
-            &router,
+            &server,
             Method::POST,
             "/Users",
             Some(json!({ "userName": user_name })),
@@ -366,8 +371,8 @@ async fn pages_the_users_with_the_page_sizes_of_the_config()
         .await?;
     }
 
-    let default_page = send(&router, Method::GET, "/Users", None).await?;
-    let largest_page = send(&router, Method::GET, "/Users?count=50", None).await?;
+    let default_page = send(&server, Method::GET, "/Users", None).await?;
+    let largest_page = send(&server, Method::GET, "/Users?count=50", None).await?;
 
     assert_eq!(default_page.body.get("itemsPerPage"), Some(&json!(1)));
     assert_eq!(largest_page.body.get("itemsPerPage"), Some(&json!(2)));
@@ -377,9 +382,9 @@ async fn pages_the_users_with_the_page_sizes_of_the_config()
 #[tokio::test]
 async fn replaces_a_group_with_put_and_never_creates_one() -> Result<(), Box<dyn std::error::Error>>
 {
-    let router = a_router();
+    let server = a_server();
     let created = send(
-        &router,
+        &server,
         Method::POST,
         "/Groups",
         Some(json!({ "displayName": "Tour Guides", "members": [{ "value": "user-1" }] })),
@@ -387,7 +392,7 @@ async fn replaces_a_group_with_put_and_never_creates_one() -> Result<(), Box<dyn
     .await?;
 
     let replaced = send(
-        &router,
+        &server,
         Method::PUT,
         "/Groups/group-1",
         Some(json!({ "displayName": "Tour Guides", "members": [{ "value": "user-2" }, { "value": "user-3" }] })),
@@ -395,7 +400,7 @@ async fn replaces_a_group_with_put_and_never_creates_one() -> Result<(), Box<dyn
     .await?;
     // RFC 7644 §3.5.1: "HTTP PUT MUST NOT be used to create new resources."
     let missing = send(
-        &router,
+        &server,
         Method::PUT,
         "/Groups/group-9",
         Some(json!({ "displayName": "New" })),
@@ -418,9 +423,9 @@ async fn replaces_a_group_with_put_and_never_creates_one() -> Result<(), Box<dyn
 
 #[tokio::test]
 async fn lists_gets_patches_and_deletes_a_group() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     send(
-        &router,
+        &server,
         Method::POST,
         "/Groups",
         Some(json!({ "displayName": "Tour Guides" })),
@@ -428,14 +433,14 @@ async fn lists_gets_patches_and_deletes_a_group() -> Result<(), Box<dyn std::err
     .await?;
 
     let listed = send(
-        &router,
+        &server,
         Method::GET,
         "/Groups?filter=displayName%20co%20%22guide%22",
         None,
     )
     .await?;
     let patched = send(
-        &router,
+        &server,
         Method::PATCH,
         "/Groups/group-1",
         Some(json!({
@@ -444,9 +449,9 @@ async fn lists_gets_patches_and_deletes_a_group() -> Result<(), Box<dyn std::err
         })),
     )
     .await?;
-    let found = send(&router, Method::GET, "/Groups/group-1", None).await?;
-    let deleted = send(&router, Method::DELETE, "/Groups/group-1", None).await?;
-    let after = send(&router, Method::GET, "/Groups/group-1", None).await?;
+    let found = send(&server, Method::GET, "/Groups/group-1", None).await?;
+    let deleted = send(&server, Method::DELETE, "/Groups/group-1", None).await?;
+    let after = send(&server, Method::GET, "/Groups/group-1", None).await?;
 
     assert_eq!(listed.body.get("totalResults"), Some(&json!(1)));
     assert_eq!(
@@ -467,21 +472,21 @@ async fn lists_gets_patches_and_deletes_a_group() -> Result<(), Box<dyn std::err
 
 #[tokio::test]
 async fn serves_the_resource_types_and_the_schemas() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     let user_schema = "urn:ietf:params:scim:schemas:core:2.0:User";
 
-    let types = send(&router, Method::GET, "/ResourceTypes", None).await?;
-    let user_type = send(&router, Method::GET, "/ResourceTypes/User", None).await?;
-    let schemas = send(&router, Method::GET, "/Schemas", None).await?;
+    let types = send(&server, Method::GET, "/ResourceTypes", None).await?;
+    let user_type = send(&server, Method::GET, "/ResourceTypes/User", None).await?;
+    let schemas = send(&server, Method::GET, "/Schemas", None).await?;
     let user = send(
-        &router,
+        &server,
         Method::GET,
         &format!("/Schemas/{user_schema}"),
         None,
     )
     .await?;
-    let missing = send(&router, Method::GET, "/Schemas/urn:example:missing", None).await?;
-    let filtered = send(&router, Method::GET, "/Schemas?filter=id%20pr", None).await?;
+    let missing = send(&server, Method::GET, "/Schemas/urn:example:missing", None).await?;
+    let filtered = send(&server, Method::GET, "/Schemas?filter=id%20pr", None).await?;
 
     assert_eq!(types.body.get("totalResults"), Some(&json!(2)));
     assert_eq!(types.body.pointer("/Resources/0/id"), Some(&json!("User")));
@@ -507,7 +512,7 @@ async fn serves_the_resource_types_and_the_schemas() -> Result<(), Box<dyn std::
 #[tokio::test]
 async fn answers_501_404_or_405_with_a_scim_error_for_what_it_does_not_serve()
 -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     let unserved = [
         (Method::GET, "/Me"),
         (Method::POST, "/Bulk"),
@@ -519,11 +524,11 @@ async fn answers_501_404_or_405_with_a_scim_error_for_what_it_does_not_serve()
     for (method, path) in unserved {
         // RFC 7644 §3.11 and Table 9: 501 for a feature that the service
         // provider does not support.
-        let answer = send(&router, method, path, Some(json!({}))).await?;
+        let answer = send(&server, method, path, Some(json!({}))).await?;
         assert_scim_error(&answer, StatusCode::NOT_IMPLEMENTED, None);
     }
-    let unknown = send(&router, Method::GET, "/Devices", None).await?;
-    let not_allowed = send(&router, Method::DELETE, "/Schemas", None).await?;
+    let unknown = send(&server, Method::GET, "/Devices", None).await?;
+    let not_allowed = send(&server, Method::DELETE, "/Schemas", None).await?;
 
     assert_scim_error(&unknown, StatusCode::NOT_FOUND, None);
     assert_scim_error(&not_allowed, StatusCode::METHOD_NOT_ALLOWED, None);
@@ -533,26 +538,26 @@ async fn answers_501_404_or_405_with_a_scim_error_for_what_it_does_not_serve()
 
 #[tokio::test]
 async fn projects_the_attributes_of_the_answers() -> Result<(), Box<dyn std::error::Error>> {
-    let router = a_router();
+    let server = a_server();
     let body = json!({ "userName": "bjensen", "title": "Tour Guide", "displayName": "Babs" });
 
     let created = send(
-        &router,
+        &server,
         Method::POST,
         "/Users?attributes=userName",
         Some(body),
     )
     .await?;
     let found = send(
-        &router,
+        &server,
         Method::GET,
         "/Users/user-1?excludedAttributes=title",
         None,
     )
     .await?;
-    let listed = send(&router, Method::GET, "/Users?attributes=title", None).await?;
+    let listed = send(&server, Method::GET, "/Users?attributes=title", None).await?;
     let conflicting = send(
-        &router,
+        &server,
         Method::GET,
         "/Users/user-1?attributes=title&excludedAttributes=title",
         None,
@@ -578,18 +583,18 @@ async fn projects_the_attributes_of_the_answers() -> Result<(), Box<dyn std::err
 #[tokio::test]
 async fn answers_in_application_scim_json_whatever_the_status()
 -> Result<(), Box<dyn std::error::Error>> {
-    let router = ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-        .max_body_bytes(200)
-        .into_router();
+    let server = Server::direct(
+        ScimService::new(Users::default(), Groups::default(), BASE_URL).max_body_bytes(200),
+    );
     let user = || Some(json!({ "userName": "bjensen" }));
 
     let answers = [
-        send(&router, Method::POST, "/Users", user()).await?,
-        send(&router, Method::GET, "/Users/user-1", None).await?,
-        send(&router, Method::POST, "/Users", Some(json!({}))).await?,
-        send(&router, Method::GET, "/Users/user-9", None).await?,
-        send(&router, Method::POST, "/Users", user()).await?,
-        send_text(&router, Method::POST, "/Users", SCIM_JSON, "x".repeat(300)).await?,
+        send(&server, Method::POST, "/Users", user()).await?,
+        send(&server, Method::GET, "/Users/user-1", None).await?,
+        send(&server, Method::POST, "/Users", Some(json!({}))).await?,
+        send(&server, Method::GET, "/Users/user-9", None).await?,
+        send(&server, Method::POST, "/Users", user()).await?,
+        send_text(&server, Method::POST, "/Users", SCIM_JSON, "x".repeat(300)).await?,
     ];
 
     let statuses: Vec<u16> = answers
@@ -624,27 +629,28 @@ async fn serves_the_comparison_and_the_definitions_of_the_application()
             Schema::new(badge, vec![SchemaAttribute::string("code", "The code.")]),
         ],
     )?;
-    let router = ScimRouter::new(Users::default(), Groups::default(), BASE_URL)
-        .comparison(NfcLowercase)
-        .user_definition(users)
-        .into_router();
+    let server = Server::direct(
+        ScimService::new(Users::default(), Groups::default(), BASE_URL)
+            .comparison(NfcLowercase)
+            .user_definition(users),
+    );
 
     // NfcLowercase accepts a user name with a space, which PRECIS refuses.
     let created = send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "b jensen", badge: { "code": "B-17" } })),
     )
     .await?;
     let without_badge = send(
-        &router,
+        &server,
         Method::POST,
         "/Users",
         Some(json!({ "userName": "jsmith" })),
     )
     .await?;
-    let schema = send(&router, Method::GET, &format!("/Schemas/{badge}"), None).await?;
+    let schema = send(&server, Method::GET, &format!("/Schemas/{badge}"), None).await?;
 
     assert_eq!(created.status, StatusCode::CREATED);
     assert_scim_error(
