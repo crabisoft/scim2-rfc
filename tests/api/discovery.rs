@@ -74,9 +74,36 @@ fn resource_type_meta(location: &str) -> Meta {
 }
 
 #[test]
-fn reproduces_the_schema_example_of_rfc_7643() {
-    let expected: serde_json::Value =
+fn reproduces_the_schema_example_of_rfc_7643_with_the_display_of_the_members() {
+    let mut expected: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/rfc7643_schemas.json")).unwrap();
+    // RFC 7643 §8.7.1 does not list "display" for the members of a group;
+    // §2.4 and the group of §8.4 do.
+    let members = expected
+        .pointer_mut("/1/attributes")
+        .and_then(serde_json::Value::as_array_mut)
+        .and_then(|attributes| {
+            attributes
+                .iter_mut()
+                .find(|attribute| attribute.get("name") == Some(&"members".into()))
+        })
+        .and_then(|members| members.get_mut("subAttributes"))
+        .and_then(serde_json::Value::as_array_mut)
+        .unwrap();
+    members.insert(
+        1,
+        serde_json::json!({
+            "name": "display",
+            "type": "string",
+            "multiValued": false,
+            "description": "A human-readable name, primarily used for display purposes.",
+            "required": false,
+            "caseExact": false,
+            "mutability": "immutable",
+            "returned": "default",
+            "uniqueness": "none"
+        }),
+    );
 
     let schemas = [Schema::user(), Schema::group(), Schema::enterprise_user()].map(|mut schema| {
         let mut meta = Meta::default();

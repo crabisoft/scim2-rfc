@@ -224,5 +224,102 @@
       "body": { "userName": "bjensen", "title": "Guide", "id": "other", "meta": { "created": "2001-01-01T00:00:00Z" } }
     },
     "expected": { "status": 200, "body": { "id": "user-1", "title": "Guide" }, "absent": ["/displayName", "/meta/created"] }
+    },
+  {
+    "id": "patch-an-attribute-that-the-schemas-do-not-define",
+    "requirements": ["7644-3.5.2-7", "7644-3.12-3"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "path": "nickNam", "value": "Babs" }]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "invalidPath" } }
+  },
+  {
+    "id": "patch-without-path-an-attribute-that-the-schemas-do-not-define",
+    "requirements": ["7644-3.5.2-7", "7644-3.12-3"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "value": { "nickNam": "Babs" } }]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "invalidPath" } }
+    },
+  {
+    "id": "patch-a-whole-extension-that-the-path-names",
+    "requirements": ["7644-3.5.2-5"],
+    "conformance": "deviation",
+    "reason": "Some clients name a whole extension in the path, such as the URN of the enterprise extension: add and replace set its attributes, and remove removes them.",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [
+          {
+            "op": "add",
+            "path": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+            "value": { "department": "Tour" }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 200,
+      "body": { "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "department": "Tour" } }
+    },
+    "letter": { "status": 400, "body": { "scimType": "invalidPath" } }
+    },
+  {
+    "id": "patch-an-extension-whose-value-lists-schemas",
+    "requirements": ["7644-3.5.2-7", "7644-3.12-3"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [
+          {
+            "op": "add",
+            "path": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+            "value": {
+              "schemas": ["urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"],
+              "department": "Tour"
+            }
+          }
+        ]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "invalidPath" } }
+    },
+  {
+    "id": "patch-a-value-with-a-sub-attribute-that-the-schema-does-not-define",
+    "requirements": ["7644-3.5.2-7", "7644-3.12-3"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Groups", "body": { "displayName": "Tour Guides" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Groups/group-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [
+          { "op": "add", "path": "members", "value": [{ "value": "2819c223", "displayName": "Babs" }] }
+        ]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "invalidValue" } }
   }
 ]

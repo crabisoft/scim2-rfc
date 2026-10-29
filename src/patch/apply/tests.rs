@@ -723,7 +723,7 @@ fn rejects_a_value_whose_shape_the_attribute_does_not_accept() {
 fn checks_the_sub_attributes_of_a_complex_value() {
     let added = patch(
         &a_user(),
-        json!([{ "op": "add", "path": "emails", "value": [{ "value": "n@new.org", "primary": "True", "label": "kept" }] }]),
+        json!([{ "op": "add", "path": "emails", "value": [{ "value": "n@new.org", "primary": "True" }] }]),
     );
     let wrong = patch(
         &a_user(),
@@ -733,7 +733,7 @@ fn checks_the_sub_attributes_of_a_complex_value() {
     let emails = json!([
         { "value": "bjensen@example.com", "type": "work", "primary": false },
         { "value": "babs@jensen.org", "type": "home" },
-        { "value": "n@new.org", "primary": true, "label": "kept" }
+        { "value": "n@new.org", "primary": true }
     ]);
     assert_eq!(added.ok(), Some(with(a_user(), "emails", emails)));
     assert!(matches!(wrong, Err(Error::InvalidValue(_))));
@@ -782,7 +782,7 @@ fn accepts_numbers_by_the_type_of_the_attribute() {
 }
 
 #[test]
-fn rejects_an_add_of_a_non_object_to_selected_values_of_an_unknown_attribute() {
+fn refuses_an_add_to_selected_values_of_an_attribute_that_the_schemas_do_not_define() {
     let user = with(a_user(), "badges", json!([{ "kind": "visitor" }]));
 
     let patched = patch(
@@ -790,7 +790,7 @@ fn rejects_an_add_of_a_non_object_to_selected_values_of_an_unknown_attribute() {
         json!([{ "op": "add", "path": r#"badges[kind eq "visitor"]"#, "value": "x" }]),
     );
 
-    assert!(matches!(patched, Err(Error::InvalidValue(_))));
+    assert!(matches!(patched, Err(Error::InvalidPath(_))));
 }
 
 #[test]
@@ -871,4 +871,106 @@ fn accepts_only_a_date_and_a_time_for_a_date_time_attribute() {
         replace(json!("2011-05-13")),
         Err(Error::InvalidValue(_))
     ));
+}
+
+#[test]
+fn refuses_a_target_that_the_schemas_do_not_define() {
+    // RFC 7644 §3.5.2 and Table 9 of §3.12: "invalidPath" for a path that
+    // is "invalid or malformed".
+    let operations = [
+        json!({ "op": "add", "path": "nickNam", "value": "Babs" }),
+        json!({ "op": "replace", "path": "name.middle", "value": "Jane" }),
+        json!({ "op": "replace", "path": "urn:example:unknown:2.0:Thing:size", "value": 1 }),
+        json!({ "op": "add", "path": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:costCentre", "value": "4130" }),
+        json!({ "op": "replace", "path": "emails[type eq \"work\"].label", "value": "x" }),
+        json!({ "op": "remove", "path": "nickNam" }),
+        json!({ "op": "remove", "path": "nickNam eq \"Babs\"" }),
+        json!({ "op": "add", "value": { "nickNam": "Babs" } }),
+    ];
+
+    for operation in operations {
+        let patched = patch(&a_user(), json!([operation.clone()]));
+
+        assert!(
+            matches!(patched, Err(Error::InvalidPath(_))),
+            "{operation}: {patched:?}"
+        );
+    }
+}
+
+/// Returns `user` with the enterprise extension set to `extension`.
+fn with_enterprise(user: Value, extension: Value) -> Value {
+    let user = with(user, ENTERPRISE, extension);
+    with(
+        user,
+        "schemas",
+        json!(["urn:ietf:params:scim:schemas:core:2.0:User", ENTERPRISE]),
+    )
+}
+
+#[test]
+fn adds_or_replaces_the_attributes_of_an_extension_that_the_path_names_as_a_whole() {
+    let user = with_enterprise(
+        a_user(),
+        json!({ "department": "Tour", "division": "Sales" }),
+    );
+
+    for op in ["add", "replace"] {
+        let patched = patch(
+            &user,
+            json!([{ "op": op, "path": ENTERPRISE, "value": { "department": "Travel", "costCenter": "4130" } }]),
+        );
+
+        // RFC 7644 §3.5.2.3: the sub-attributes that the value does not
+        // give are left unchanged.
+        let expected = with_enterprise(
+            a_user(),
+            json!({ "department": "Travel", "division": "Sales", "costCenter": "4130" }),
+        );
+        assert_eq!(patched.ok(), Some(expected), "{op}");
+    }
+}
+
+#[test]
+fn removes_an_extension_that_the_path_names_as_a_whole() {
+    let user = with_enterprise(
+        a_user(),
+        json!({ "department": "Tour", "division": "Sales" }),
+    );
+
+    let patched = patch(&user, json!([{ "op": "remove", "path": ENTERPRISE }]));
+
+    // RFC 7643 §3: "schemas" no longer lists the extension.
+    assert_eq!(patched.ok(), Some(a_user()));
+}
+
+#[test]
+fn refuses_a_value_of_a_whole_extension_that_is_not_an_object() {
+    let patched = patch(
+        &a_user(),
+        json!([{ "op": "add", "path": ENTERPRISE, "value": "Tour" }]),
+    );
+
+    assert!(
+        matches!(patched, Err(Error::InvalidValue(_))),
+        "{patched:?}"
+    );
+}
+
+#[test]
+fn refuses_a_value_with_a_sub_attribute_that_the_schema_does_not_define() {
+    let operations = [
+        json!({ "op": "add", "path": "emails", "value": [{ "value": "b@example.com", "label": "x" }] }),
+        json!({ "op": "replace", "path": "name", "value": { "givenName": "Barbara", "middle": "J" } }),
+        json!({ "op": "add", "value": { "name": { "givenName": "Barbara", "middle": "J" } } }),
+    ];
+
+    for operation in operations {
+        let patched = patch(&a_user(), json!([operation.clone()]));
+
+        assert!(
+            matches!(patched, Err(Error::InvalidValue(_))),
+            "{operation}: {patched:?}"
+        );
+    }
 }

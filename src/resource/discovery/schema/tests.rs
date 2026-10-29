@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -48,13 +48,37 @@ fn first_difference(actual: &Value, expected: &Value, path: String) -> Option<St
 }
 
 #[test]
-fn declares_the_group_schema_of_rfc_7643() {
+fn declares_the_group_schema_of_rfc_7643_with_the_display_of_its_members() {
     let actual = serde_json::to_value(Schema::group()).unwrap();
-
-    assert_same_json(
-        &actual,
-        &rfc_schema("urn:ietf:params:scim:schemas:core:2.0:Group"),
+    let mut expected = rfc_schema("urn:ietf:params:scim:schemas:core:2.0:Group");
+    // RFC 7643 §8.7.1 does not list "display"; §2.4 and the group of §8.4 do.
+    let members = expected
+        .get_mut("attributes")
+        .and_then(Value::as_array_mut)
+        .and_then(|attributes| {
+            attributes
+                .iter_mut()
+                .find(|attribute| attribute.get("name") == Some(&json!("members")))
+        })
+        .and_then(|members| members.get_mut("subAttributes"))
+        .and_then(Value::as_array_mut)
+        .unwrap();
+    members.insert(
+        1,
+        json!({
+            "name": "display",
+            "type": "string",
+            "multiValued": false,
+            "description": "A human-readable name, primarily used for display purposes.",
+            "required": false,
+            "caseExact": false,
+            "mutability": "immutable",
+            "returned": "default",
+            "uniqueness": "none"
+        }),
     );
+
+    assert_same_json(&actual, &expected);
 }
 
 #[test]

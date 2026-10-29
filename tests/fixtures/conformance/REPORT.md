@@ -156,9 +156,10 @@ Some clients send "Replace" or "Add": the op is read whatever its case.
 
 > Each operation against an attribute MUST be compatible with the attribute's mutability and schema as defined in Sections 2.2 and 2.3 of [RFC7643].
 
-Some clients send a boolean as the text "True" or "False": the text, whatever its case, stands for the boolean.
+Some clients send a boolean as the text "True" or "False": the text, whatever its case, stands for the boolean. Some clients name a whole extension in the path: add and replace set its attributes, and remove removes them.
 
 - `patch-a-boolean-with-a-text`: the crate answers 200; the letter answers 400.
+- `patch-a-whole-extension-that-the-path-names`: the crate answers 200; the letter answers 400.
 
 ### 7644-3.5.2.2-2 (RFC 7644 §3.5.2.2, SHALL)
 
@@ -176,7 +177,15 @@ A 500 answers a fixed detail: the cause can name internal hosts, so it stays in 
 
 - `internal-error-without-its-cause`: the crate answers 500; the letter answers 500.
 
+### create-with-a-boolean-as-a-text
+
+Some clients send a boolean as the text "True" or "False": the text, whatever its case, stands for the boolean, as in a PATCH. RFC 7643 §2.3.2 writes a boolean as the literal true or false, without a normative keyword.
+
+- the crate answers 201; the letter answers 400.
+
 ## Choices
 
 - `date-time-without-offset-in-utc`: RFC 7643 §2.3.5 does not say how to read a date and time without an offset: it is read in UTC, so that the result does not depend on the time zone of the server.
 - `filter-a-boolean-with-a-text`: RFC 7644 §3.4.2.2 does not say how to compare a boolean attribute with a text: the text "true" or "false", whatever its case, stands for the boolean.
+- `endpoint-name-whatever-its-case-and-a-trailing-slash`: RFC 7644 gives no rule on the case of the endpoint names, nor on a trailing slash: "/users/" serves "/Users", as clients send it. The id of a resource keeps its case.
+- `group-member-with-its-display`: RFC 7643 §8.7.1 does not list the "display" sub-attribute of the members of a group, but the group of §8.4 holds it, and §2.4 makes it a sub-attribute of a multi-valued attribute, with a mutability of "immutable": the group schema has it.

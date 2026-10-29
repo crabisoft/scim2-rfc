@@ -23,5 +23,18 @@
         }
       }
     }
+    },
+  {
+    "id": "create-with-a-boolean-as-a-text",
+    "requirements": [],
+    "conformance": "deviation",
+    "reason": "Some clients send a boolean as the text \"True\" or \"False\": the text, whatever its case, stands for the boolean, as in a PATCH. RFC 7643 §2.3.2 writes a boolean as the literal true or false, without a normative keyword.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": { "userName": "bjensen", "active": "True" }
+    },
+    "expected": { "status": 201, "body": { "active": true } },
+    "letter": { "status": 400, "body": { "scimType": "invalidValue" } }
   }
 ]

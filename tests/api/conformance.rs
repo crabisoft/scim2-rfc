@@ -386,6 +386,36 @@ async fn gives_the_expected_answer_to_every_case_through_actix_web()
     Ok(())
 }
 
+// Returns whether a text cites a section of an RFC, such as
+// "RFC 7643 §2.3.2".
+fn cites_an_rfc_section(text: &str) -> bool {
+    text.match_indices("RFC ").any(|(start, _)| {
+        let rest = text.get(start + 4..).unwrap_or_default();
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        digits == 4
+            && rest
+                .get(digits..)
+                .and_then(|rest| rest.strip_prefix(" §"))
+                .is_some_and(|section| section.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
+#[test]
+fn finds_the_rfc_section_that_a_text_cites() {
+    assert!(cites_an_rfc_section(
+        "a boolean (RFC 7643 §2.3.2) is a literal"
+    ));
+    for text in [
+        "RFC 7643",
+        "RFC 7643 says so",
+        "RFC 764 §2",
+        "§2.3.2",
+        "RFC 7643 §x",
+    ] {
+        assert!(!cites_an_rfc_section(text), "{text}");
+    }
+}
+
 // Returns the names of the functions of the Rust sources of the crate.
 fn function_names() -> Result<HashSet<String>, Box<dyn std::error::Error>> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -456,9 +486,15 @@ fn links_the_cases_and_the_requirements_both_ways() -> Result<(), Box<dyn std::e
             let name = test.rsplit("::").next().unwrap_or(test);
             assert!(functions.contains(name), "{}: no test {test}", case.id);
         }
+        // A deviation from a rule that the RFCs write without a normative
+        // keyword has no requirement to cite: its reason cites the section.
+        let cites_a_section = case.conformance == CaseConformance::Deviation
+            && case.reason.as_deref().is_some_and(cites_an_rfc_section);
         assert!(
-            !case.requirements.is_empty() || case.conformance == CaseConformance::Choice,
-            "{}: only a choice can cite no requirement",
+            !case.requirements.is_empty()
+                || case.conformance == CaseConformance::Choice
+                || cites_a_section,
+            "{}: only a choice, or a deviation whose reason cites an RFC section, can cite no requirement",
             case.id
         );
         for id in &case.requirements {
@@ -606,6 +642,20 @@ fn report(requirements: &[Requirement], cases: &[Case]) -> String {
             );
         }
         let _ = writeln!(text);
+    }
+    // The deviations from a rule that the RFCs write without a normative
+    // keyword, which cite their section in their reason.
+    for case in cases.iter().filter(|case| {
+        case.conformance == CaseConformance::Deviation && case.requirements.is_empty()
+    }) {
+        let letter = case.letter.as_ref().map_or(0, |letter| letter.status);
+        let status = case.expected.as_ref().map_or(0, |expected| expected.status);
+        let _ = writeln!(
+            text,
+            "### {}\n\n{}\n\n- the crate answers {status}; the letter answers {letter}.\n",
+            case.id,
+            case.reason.as_deref().unwrap_or_default()
+        );
     }
     let _ = writeln!(text, "## Choices\n");
     for case in cases

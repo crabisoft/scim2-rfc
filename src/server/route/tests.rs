@@ -44,9 +44,9 @@ fn gives_no_endpoint_to_an_unknown_path() {
         "",
         "/",
         "Users",
-        "/Users/",
+        "//",
+        "/Users//",
         "/Users/user-1/emails",
-        "/users",
         "/Devices",
         "/Users/%FF",
     ];
@@ -54,4 +54,32 @@ fn gives_no_endpoint_to_an_unknown_path() {
     for path in paths {
         assert_eq!(Route::of(path), None, "{path}");
     }
+}
+
+#[test]
+fn reads_the_name_of_an_endpoint_whatever_its_case_and_a_trailing_slash() {
+    let paths = [
+        ("/users", Route::Users),
+        ("/USERS", Route::Users),
+        ("/Users/", Route::Users),
+        ("/groups/", Route::Groups),
+        ("/serviceproviderconfig", Route::ServiceProviderConfig),
+        ("/resourcetypes/User", Route::ResourceType("User".into())),
+        ("/me", Route::NotImplemented),
+        ("/users/.SEARCH", Route::NotImplemented),
+        ("/Users/2819c223/", Route::User("2819c223".into())),
+    ];
+
+    for (path, route) in paths {
+        assert_eq!(Route::of(path), Some(route), "{path}");
+    }
+}
+
+#[test]
+fn keeps_the_case_of_the_id_of_a_resource() {
+    assert_eq!(Route::of("/users/ABC"), Some(Route::User("ABC".into())));
+    assert_eq!(
+        Route::of("/schemas/urn:Example:X"),
+        Some(Route::Schema("urn:Example:X".into()))
+    );
 }

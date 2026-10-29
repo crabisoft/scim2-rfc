@@ -14,5 +14,26 @@
     "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "active": true } }],
     "request": { "method": "GET", "path": "/Users?filter=active%20eq%20%22True%22" },
     "expected": { "status": 200, "body": { "totalResults": 1 } }
+    },
+  {
+    "id": "endpoint-name-whatever-its-case-and-a-trailing-slash",
+    "requirements": [],
+    "conformance": "choice",
+    "reason": "RFC 7644 gives no rule on the case of the endpoint names, nor on a trailing slash: \"/users/\" serves \"/Users\", as clients send it. The id of a resource keeps its case.",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": { "method": "GET", "path": "/users/user-1/" },
+    "expected": { "status": 200, "body": { "userName": "bjensen" } }
+    },
+  {
+    "id": "group-member-with-its-display",
+    "requirements": [],
+    "conformance": "choice",
+    "reason": "RFC 7643 §8.7.1 does not list the \"display\" sub-attribute of the members of a group, but the group of §8.4 holds it, and §2.4 makes it a sub-attribute of a multi-valued attribute, with a mutability of \"immutable\": the group schema has it.",
+    "request": {
+      "method": "POST",
+      "path": "/Groups",
+      "body": { "displayName": "Tour Guides", "members": [{ "value": "2819c223", "display": "Babs Jensen" }] }
+    },
+    "expected": { "status": 201, "body": { "members": [{ "value": "2819c223", "display": "Babs Jensen" }] } }
   }
 ]

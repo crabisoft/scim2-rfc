@@ -3,6 +3,7 @@ use serde_json::{Map, Value};
 use super::{PatchOperation, PatchPath, PatchRequest, PatchVerb};
 use crate::date_time::parse_date_time;
 use crate::filter::find_by_name;
+use crate::resource::boolean_from_text;
 use crate::{AttributePath, AttributeType, Error, Filter, Mutability, Schema, SchemaAttribute};
 
 impl PatchRequest {
@@ -43,6 +44,10 @@ impl Applier<'_> {
         object: &mut Map<String, Value>,
         operation: &PatchOperation,
     ) -> Result<(), Error> {
+        if let Some(extension) = self.whole_extension(operation) {
+            return self.apply_to_extension(object, operation, extension);
+        }
+        self.check_target(operation)?;
         let Some(extension) = self.extension_of(operation) else {
             return self.apply_in(object, operation);
         };
@@ -67,6 +72,88 @@ impl Applier<'_> {
         }
         set_schema(object, &extension.id, present);
         Ok(())
+    }
+
+    // Returns the extension that the path of the operation names as a whole,
+    // such as "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User".
+    fn whole_extension(&self, operation: &PatchOperation) -> Option<&Schema> {
+        match &operation.path {
+            Some(PatchPath::Attribute(path)) => path.extension(self.extensions),
+            _ => None,
+        }
+    }
+
+    // Not in RFC 7644, whose PATH rule names an attribute (§3.5.2, "attrPath"
+    // of §3.4.2.2): a path that names a whole extension targets its
+    // attributes, as some clients send it. An add or a replace acts as the
+    // same operation without path, whose value holds the extension under its
+    // URN (§3.5.2.1, §3.5.2.3); a remove removes each attribute of the
+    // extension (conformance: patch-a-whole-extension-that-the-path-names).
+    fn apply_to_extension(
+        &self,
+        object: &mut Map<String, Value>,
+        operation: &PatchOperation,
+        extension: &Schema,
+    ) -> Result<(), Error> {
+        if operation.verb == PatchVerb::Remove {
+            let names: Vec<String> =
+                match existing_key(object, &extension.id).and_then(|name| object.get(&name)) {
+                    Some(Value::Object(attributes)) => attributes.keys().cloned().collect(),
+                    _ => Vec::new(),
+                };
+            for name in names {
+                let path = AttributePath::parse(&format!("{}:{name}", extension.id))?;
+                let remove = PatchOperation {
+                    verb: PatchVerb::Remove,
+                    path: Some(PatchPath::Attribute(path)),
+                    value: None,
+                };
+                self.apply(object, &remove)?;
+            }
+            return Ok(());
+        }
+        let Some(value @ Value::Object(_)) = &operation.value else {
+            return Err(Error::InvalidValue(format!(
+                "the value of {} is a JSON object of its attributes",
+                extension.id
+            )));
+        };
+        let mut attributes = Map::new();
+        attributes.insert(extension.id.clone(), value.clone());
+        let without_path = PatchOperation {
+            verb: operation.verb,
+            path: None,
+            value: Some(Value::Object(attributes)),
+        };
+        self.apply(object, &without_path)
+    }
+
+    // RFC 7644 §3.5.2 and Table 9 of §3.12: a path that names no attribute
+    // of the schemas is "invalid", and gets "invalidPath".
+    fn check_target(&self, operation: &PatchOperation) -> Result<(), Error> {
+        let defined = |path: &AttributePath| path.resolve(self.core, self.extensions);
+        let is_defined = match &operation.path {
+            Some(
+                PatchPath::Attribute(path)
+                | PatchPath::Expression(Filter::Present(path) | Filter::Compare { path, .. }),
+            ) => defined(path).is_some(),
+            None | Some(PatchPath::Expression(_)) => true,
+            Some(PatchPath::Values {
+                path,
+                sub_attribute,
+                ..
+            }) => defined(path).is_some_and(|attribute| {
+                sub_attribute.as_ref().is_none_or(|sub_attribute| {
+                    find_by_name(&attribute.sub_attributes, sub_attribute).is_some()
+                })
+            }),
+        };
+        if is_defined {
+            return Ok(());
+        }
+        Err(Error::InvalidPath(
+            "the path names no attribute of the schemas of the resource".into(),
+        ))
     }
 
     // Returns the extension whose URN prefixes the path of the operation.
@@ -540,12 +627,10 @@ fn conform(value: &Value, attribute: &SchemaAttribute) -> Result<Value, Error> {
         // Not in RFC 7644: the text "true" or "false", whatever its case,
         // stands for a boolean, as some clients send it so (conformance:
         // patch-a-boolean-with-a-text).
-        (AttributeType::Boolean, Value::String(text)) if text.eq_ignore_ascii_case("true") => {
-            Ok(Value::Bool(true))
-        }
-        (AttributeType::Boolean, Value::String(text)) if text.eq_ignore_ascii_case("false") => {
-            Ok(Value::Bool(false))
-        }
+        (AttributeType::Boolean, Value::String(text)) => match boolean_from_text(text) {
+            Some(boolean) => Ok(Value::Bool(boolean)),
+            None => refuse(),
+        },
         // RFC 7643 §2.3.5: the value is an xsd:dateTime.
         (AttributeType::DateTime, Value::String(text)) if parse_date_time(text).is_some() => {
             Ok(value.clone())
@@ -556,16 +641,19 @@ fn conform(value: &Value, attribute: &SchemaAttribute) -> Result<Value, Error> {
             Value::String(_),
         )
         | (AttributeType::Decimal, Value::Number(_)) => Ok(value.clone()),
-        // Each known sub-attribute conforms to its own type; an unknown one is
-        // kept as it is.
+        // Each sub-attribute conforms to its own type. RFC 7644 §3.5.2: an
+        // operation "MUST be compatible with the attribute's … schema", so a
+        // sub-attribute that the schema does not define gets "invalidValue".
         (AttributeType::Complex, Value::Object(fields)) => {
             let mut conformed = Map::new();
             for (name, value) in fields {
-                let value = match find_by_name(&attribute.sub_attributes, name) {
-                    Some(sub_attribute) => conform_attribute(value, sub_attribute)?,
-                    None => value.clone(),
+                let Some(sub_attribute) = find_by_name(&attribute.sub_attributes, name) else {
+                    return Err(Error::InvalidValue(format!(
+                        "{name} is not a sub-attribute of {}",
+                        attribute.name
+                    )));
                 };
-                conformed.insert(name.clone(), value);
+                conformed.insert(name.clone(), conform_attribute(value, sub_attribute)?);
             }
             Ok(Value::Object(conformed))
         }

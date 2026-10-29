@@ -397,5 +397,37 @@
         "location": "https://example.com/scim/v2/Users/user%201"
       }
     }
+  },
+  {
+    "id": "attributes-with-a-filter",
+    "requirements": [
+      "7644-3.9-1"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen",
+          "emails": [
+            {
+              "value": "bjensen@example.com",
+              "type": "work"
+            }
+          ]
+        }
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-1?attributes=emails%5Btype%20eq%20%22work%22%5D"
+    },
+    "expected": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidPath"
+      }
+    }
   }
 ]

@@ -9,6 +9,7 @@ mod group;
 mod id;
 mod meta;
 mod schemas;
+mod text_boolean;
 mod user;
 
 pub use definition::ResourceDefinition;
@@ -23,6 +24,7 @@ pub use group::{Group, MemberRef, MemberType};
 pub use id::ResourceId;
 pub use meta::Meta;
 pub(crate) use schemas::USER_SCHEMA;
+pub(crate) use text_boolean::boolean_from_text;
 pub use user::{
     Address, AddressType, Email, EmailType, EnterpriseUser, Entitlement, GroupMembership,
     GroupMembershipType, Im, ImType, Manager, Name, NfcLowercase, PhoneNumber, PhoneNumberType,

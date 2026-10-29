@@ -208,3 +208,47 @@ fn rejects_a_group_body_without_display_name() {
 
     assert!(matches!(result, Err(Error::InvalidValue(_))), "{result:?}");
 }
+
+#[test]
+fn reads_a_boolean_sent_as_the_text_true_or_false_whatever_its_case() {
+    let prepared = prepare(json!({
+        "schemas": [USER],
+        "userName": "bjensen",
+        "active": "True",
+        "emails": [{ "value": "bjensen@example.com", "primary": "FALSE" }],
+    }))
+    .unwrap();
+
+    assert_eq!(prepared.user.active, Some(true));
+    assert_eq!(
+        prepared.user.emails.first().and_then(|email| email.primary),
+        Some(false)
+    );
+}
+
+#[test]
+fn rejects_a_boolean_sent_as_another_text() {
+    let prepared = prepare(json!({ "schemas": [USER], "userName": "bjensen", "active": "yes" }));
+
+    assert!(matches!(prepared, Err(Error::InvalidValue(_))));
+}
+
+#[test]
+fn keeps_the_display_of_the_members_of_a_group() -> Result<(), Error> {
+    let body = json!({
+        "schemas": [GROUP],
+        "displayName": "Tour Guides",
+        "members": [{ "value": "2819c223", "display": "Babs Jensen" }],
+    });
+
+    let group = prepare_group(&body, &ResourceDefinition::group())?;
+
+    assert_eq!(
+        group
+            .members
+            .first()
+            .and_then(|member| member.display.as_deref()),
+        Some("Babs Jensen")
+    );
+    Ok(())
+}

@@ -1,6 +1,7 @@
 use super::attribute_path::find_by_name;
 use super::{CompareOperator, CompareValue, Filter};
 use crate::date_time::parse_date_time;
+use crate::resource::boolean_from_text;
 use crate::{AttributePath, AttributeType, Error, Schema, SchemaAttribute};
 
 impl Filter {
@@ -131,15 +132,14 @@ impl<'a> Checker<'a> {
                 // (conformance: filter-a-boolean-with-a-text).
                 let value = match value {
                     CompareValue::String(text) if equality && boolean => {
-                        if text.eq_ignore_ascii_case("true") {
-                            CompareValue::Boolean(true)
-                        } else if text.eq_ignore_ascii_case("false") {
-                            CompareValue::Boolean(false)
-                        } else {
-                            return Err(Error::InvalidFilter(format!(
-                                "{} is a boolean, not {text:?}",
-                                attribute_name(&path)
-                            )));
+                        match boolean_from_text(&text) {
+                            Some(boolean) => CompareValue::Boolean(boolean),
+                            None => {
+                                return Err(Error::InvalidFilter(format!(
+                                    "{} is a boolean, not {text:?}",
+                                    attribute_name(&path)
+                                )));
+                            }
                         }
                     }
                     value => value,

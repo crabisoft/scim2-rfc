@@ -55,6 +55,13 @@
     "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
   },
   {
+    "id": "filter-with-a-value-without-quotes",
+    "requirements": ["7644-3.4.2.2-10"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=userName%20sw%20O" },
+    "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
     "id": "filter-with-an-unknown-operator",
     "requirements": ["7644-3.4.2.2-14"],
     "conformance": "letter",

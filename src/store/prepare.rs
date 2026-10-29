@@ -1,10 +1,10 @@
 use serde_json::{Map, Value};
 
 use crate::filter::has_value;
-use crate::resource::common_attributes;
+use crate::resource::{boolean_from_text, common_attributes};
 use crate::{
-    Error, Group, Mutability, ResourceDefinition, SchemaAttribute, ScimUser, UserNameComparison,
-    UserNameKey,
+    AttributeType, Error, Group, Mutability, ResourceDefinition, SchemaAttribute, ScimUser,
+    UserNameComparison, UserNameKey,
 };
 
 /// A user ready for the store: the representation of a request with the
@@ -124,6 +124,14 @@ fn writable_members(
 }
 
 fn writable_value(value: &Value, attribute: &SchemaAttribute) -> Value {
+    // Not in RFC 7643, whose boolean is a JSON literal (§2.3.2): the text
+    // "true" or "false", whatever its case, stands for a boolean, as some
+    // clients send it so (conformance: create-with-a-boolean-as-a-text).
+    if let (AttributeType::Boolean, Value::String(text)) = (attribute.r#type, value) {
+        if let Some(boolean) = boolean_from_text(text) {
+            return Value::Bool(boolean);
+        }
+    }
     if attribute.sub_attributes.is_empty() {
         return value.clone();
     }
