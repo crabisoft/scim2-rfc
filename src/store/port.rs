@@ -11,6 +11,11 @@ use crate::{Error, Group, ResourceId, ScimUser};
 pub trait ScimUserStore: Sync {
     /// Returns the user with this `id`, or `None` when there is none.
     ///
+    /// The user has no password: a service provider never returns it, in
+    /// any form ([RFC 7643 §4.1.1]). The crate never reads it.
+    ///
+    /// [RFC 7643 §4.1.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.1
+    ///
     /// # Errors
     ///
     /// Returns [`Error::Backend`] when the storage fails.
@@ -28,7 +33,8 @@ pub trait ScimUserStore: Sync {
         query: &ListQuery,
     ) -> impl Future<Output = Result<Listed<ScimUser>, Error>> + Send;
 
-    /// Stores a new user, issues its `id` and returns the stored user.
+    /// Stores a new user, issues its `id` and returns the stored user. The
+    /// store keeps the password that [`PreparedUser::password`] sets.
     ///
     /// # Errors
     ///
@@ -38,7 +44,8 @@ pub trait ScimUserStore: Sync {
 
     /// Replaces the attributes of the user with this `id` that a client can
     /// write, and returns the stored user. The attributes that the service
-    /// provider manages, such as `id` and `meta`, stay.
+    /// provider manages, such as `id` and `meta`, stay. The password changes
+    /// as [`PreparedUser::password`] says.
     ///
     /// # Errors
     ///

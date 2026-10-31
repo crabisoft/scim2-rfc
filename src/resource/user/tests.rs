@@ -1,5 +1,3 @@
-use secrecy::ExposeSecret;
-
 use super::*;
 
 #[test]
@@ -232,7 +230,7 @@ fn reads_the_password_but_never_returns_it() {
     }))
     .unwrap();
 
-    let password = user.password.as_ref().map(|secret| secret.expose_secret());
+    let password = user.password.as_ref().map(Password::expose);
     assert_eq!(password, Some("t1meMa$heen"));
     assert_eq!(serde_json::to_value(&user).unwrap().get("password"), None);
 }

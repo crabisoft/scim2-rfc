@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
 use crate::store::{ListQuery, Listed, ScimGroupStore, ScimUserStore};
-use crate::{Error, Group, PreparedUser, ResourceId, ScimUser, UserNameKey};
+use crate::{
+    Error, Group, Password, PasswordChange, PreparedUser, ResourceId, ScimUser, UserNameKey,
+};
 
 /// Runs a future that completes at its first poll, as the futures of the
 /// in-memory stores do.
@@ -21,20 +23,38 @@ pub(crate) fn block_on<F: Future>(future: F) -> Result<F::Output, Error> {
     }
 }
 
+/// A user in [`MemUsers`], with the comparison key of its user name and its
+/// password, which `get` never returns.
+struct MemUser {
+    user: ScimUser,
+    key: UserNameKey,
+    password: Option<Password>,
+}
+
 /// A store of users in memory.
 #[derive(Default)]
 pub(crate) struct MemUsers {
-    users: Mutex<Vec<(ScimUser, UserNameKey)>>,
+    users: Mutex<Vec<MemUser>>,
     // RFC 7643 §3.1: an id is "non-reassignable", so the count of issued ids
     // never goes down.
     issued: AtomicUsize,
 }
 
 impl MemUsers {
-    fn locked(&self) -> Result<std::sync::MutexGuard<'_, Vec<(ScimUser, UserNameKey)>>, Error> {
+    fn locked(&self) -> Result<std::sync::MutexGuard<'_, Vec<MemUser>>, Error> {
         self.users
             .lock()
             .map_err(|_| Error::Backend("the store is poisoned".into()))
+    }
+
+    /// Returns the password of the user with this `id`, in cleartext.
+    pub(crate) fn password_of(&self, id: &ResourceId) -> Result<Option<String>, Error> {
+        Ok(self
+            .locked()?
+            .iter()
+            .find(|stored| stored.user.id.as_ref() == Some(id))
+            .and_then(|stored| stored.password.as_ref())
+            .map(|password| password.expose().to_owned()))
     }
 }
 
@@ -42,7 +62,7 @@ impl ScimUserStore for MemUsers {
     async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
         let users = self.locked()?;
         Ok(Listed::All(
-            users.iter().map(|(user, _)| user.clone()).collect(),
+            users.iter().map(|stored| stored.user.clone()).collect(),
         ))
     }
 
@@ -50,49 +70,65 @@ impl ScimUserStore for MemUsers {
         let users = self.locked()?;
         Ok(users
             .iter()
-            .find(|(user, _)| user.id.as_ref() == Some(id))
-            .map(|(user, _)| user.clone()))
+            .find(|stored| stored.user.id.as_ref() == Some(id))
+            .map(|stored| stored.user.clone()))
     }
 
     async fn create(&self, prepared: PreparedUser) -> Result<ScimUser, Error> {
         let mut users = self.locked()?;
-        if users.iter().any(|(_, key)| *key == prepared.user_name_key) {
+        if users
+            .iter()
+            .any(|stored| stored.key == prepared.user_name_key)
+        {
             return Err(Error::UniquenessConflict("userName".into()));
         }
         let mut user = prepared.user;
         let issued = self.issued.fetch_add(1, Ordering::Relaxed) + 1;
         user.id = Some(ResourceId::parse(&format!("user-{issued}"))?);
-        users.push((user.clone(), prepared.user_name_key));
+        let password = match prepared.password {
+            PasswordChange::Set(password) => Some(password),
+            PasswordChange::Unchanged | PasswordChange::Removed => None,
+        };
+        users.push(MemUser {
+            user: user.clone(),
+            key: prepared.user_name_key,
+            password,
+        });
         Ok(user)
     }
 
     async fn replace(&self, id: &ResourceId, prepared: PreparedUser) -> Result<ScimUser, Error> {
         let mut users = self.locked()?;
-        let taken = users
-            .iter()
-            .any(|(user, key)| user.id.as_ref() != Some(id) && *key == prepared.user_name_key);
+        let taken = users.iter().any(|stored| {
+            stored.user.id.as_ref() != Some(id) && stored.key == prepared.user_name_key
+        });
         if taken {
             return Err(Error::UniquenessConflict("userName".into()));
         }
-        let Some((stored, key)) = users
+        let Some(stored) = users
             .iter_mut()
-            .find(|(user, _)| user.id.as_ref() == Some(id))
+            .find(|stored| stored.user.id.as_ref() == Some(id))
         else {
             return Err(Error::NotFound(id.as_str().to_owned()));
         };
         let mut user = prepared.user;
-        user.id = stored.id.take();
-        user.meta = stored.meta.take();
-        user.groups = std::mem::take(&mut stored.groups);
-        *stored = user.clone();
-        *key = prepared.user_name_key;
+        user.id = stored.user.id.take();
+        user.meta = stored.user.meta.take();
+        user.groups = std::mem::take(&mut stored.user.groups);
+        stored.user = user.clone();
+        stored.key = prepared.user_name_key;
+        match prepared.password {
+            PasswordChange::Unchanged => {}
+            PasswordChange::Set(password) => stored.password = Some(password),
+            PasswordChange::Removed => stored.password = None,
+        }
         Ok(user)
     }
 
     async fn delete(&self, id: &ResourceId) -> Result<(), Error> {
         let mut users = self.locked()?;
         let before = users.len();
-        users.retain(|(user, _)| user.id.as_ref() != Some(id));
+        users.retain(|stored| stored.user.id.as_ref() != Some(id));
         if users.len() == before {
             return Err(Error::NotFound(id.as_str().to_owned()));
         }
@@ -207,6 +243,62 @@ impl ScimUserStore for FixedListUsers {
 
     async fn replace(&self, _: &ResourceId, prepared: PreparedUser) -> Result<ScimUser, Error> {
         Ok(prepared.user)
+    }
+
+    async fn delete(&self, _: &ResourceId) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+/// A store of one user, whose `get` gives the user with a password, as a
+/// store that keeps a hash could do. It keeps each user that `replace` gets.
+pub(crate) struct RecordingUsers {
+    user: ScimUser,
+    replaced: Mutex<Vec<PreparedUser>>,
+}
+
+impl RecordingUsers {
+    pub(crate) const ID: &str = "user-1";
+
+    pub(crate) fn with_password(password: &str) -> Result<Self, Error> {
+        let mut user = ScimUser::new(crate::UserName::parse("bjensen")?);
+        user.id = Some(ResourceId::parse(Self::ID)?);
+        user.password = Some(Password::new(password));
+        Ok(Self {
+            user,
+            replaced: Mutex::new(Vec::new()),
+        })
+    }
+
+    pub(crate) fn replaced(&self) -> Result<Vec<PreparedUser>, Error> {
+        self.replaced
+            .lock()
+            .map(|replaced| replaced.clone())
+            .map_err(|_| Error::Backend("the store is poisoned".into()))
+    }
+}
+
+impl ScimUserStore for RecordingUsers {
+    async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
+        Ok(Listed::All(vec![self.user.clone()]))
+    }
+
+    async fn get(&self, _: &ResourceId) -> Result<Option<ScimUser>, Error> {
+        Ok(Some(self.user.clone()))
+    }
+
+    async fn create(&self, prepared: PreparedUser) -> Result<ScimUser, Error> {
+        Ok(prepared.user)
+    }
+
+    async fn replace(&self, _: &ResourceId, prepared: PreparedUser) -> Result<ScimUser, Error> {
+        let mut user = prepared.user.clone();
+        user.id.clone_from(&self.user.id);
+        self.replaced
+            .lock()
+            .map_err(|_| Error::Backend("the store is poisoned".into()))?
+            .push(prepared);
+        Ok(user)
     }
 
     async fn delete(&self, _: &ResourceId) -> Result<(), Error> {

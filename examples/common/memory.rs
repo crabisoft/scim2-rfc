@@ -84,6 +84,9 @@ pub(crate) fn unauthorized() -> http::Response<Bytes> {
 
 /// The users, with the comparison key of each user name, which stays
 /// unique. A clone shares the users of the original.
+///
+/// The store ignores the passwords, as RFC 7644 §3.3 lets a service
+/// provider ignore what a client sends: the examples have no use for them.
 #[derive(Default, Clone)]
 pub(crate) struct MemoryUsers {
     users: Arc<Mutex<Vec<(ScimUser, UserNameKey)>>>,

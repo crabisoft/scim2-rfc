@@ -1,5 +1,3 @@
-use secrecy::SecretString;
-
 use super::meta::Meta;
 use super::schemas::{
     ENTERPRISE_USER_SCHEMA, USER_SCHEMA, WithSchemas, check_schemas, extension_schemas,
@@ -12,6 +10,7 @@ mod enterprise;
 mod entitlement;
 mod group_membership;
 mod im;
+mod password;
 mod phone_number;
 mod photo;
 mod role;
@@ -25,6 +24,7 @@ pub use enterprise::{EnterpriseUser, Manager};
 pub use entitlement::Entitlement;
 pub use group_membership::{GroupMembership, GroupMembershipType};
 pub use im::{Im, ImType};
+pub use password::Password;
 pub use phone_number::{PhoneNumber, PhoneNumberType};
 pub use photo::{Photo, PhotoType};
 pub use role::Role;
@@ -117,10 +117,11 @@ pub struct ScimUser {
     /// a missing value means.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
-    /// The password that the client sets for the user.
+    /// The password that the client sets for the user. [`crate::prepare_user`]
+    /// moves it to [`crate::PreparedUser::password`].
     // RFC 7643 §4.1.1: a service provider never returns the password.
     #[serde(skip_serializing)]
-    pub password: Option<SecretString>,
+    pub password: Option<Password>,
     /// The metadata of the user.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,

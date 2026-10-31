@@ -1,4 +1,3 @@
-use secrecy::ExposeSecret;
 use serde_json::{Map, Value};
 
 use super::port::{ScimGroupStore, ScimUserStore};
@@ -6,8 +5,9 @@ use super::{ListQuery, Listed};
 use super::{prepare_group, prepare_user};
 use crate::filter::has_value;
 use crate::{
-    Error, Filter, Group, ListResponse, Mutability, NfcLowercase, PatchRequest, ResourceDefinition,
-    ResourceId, SchemaAttribute, ScimUser, UserNameComparison,
+    Error, Filter, Group, ListResponse, Mutability, NfcLowercase, PasswordChange, PatchOperation,
+    PatchPath, PatchRequest, ResourceDefinition, ResourceId, Schema, SchemaAttribute, ScimUser,
+    UserNameComparison,
 };
 
 /// Creates a group from the body of a request ([RFC 7644 §3.3]): prepares
@@ -272,21 +272,7 @@ pub async fn replace_user(
 ) -> Result<ScimUser, Error> {
     let existing = get_user(store, id).await?;
     let mut prepared = prepare_user(body, definition, comparison)?;
-    // The JSON form of a user never holds its password (RFC 7643 §4.1.1).
-    // A client cannot read the password, so a replacement that leaves it
-    // out keeps it; a "null" clears it.
-    let sent = body.as_object().is_some_and(|members| {
-        members
-            .keys()
-            .any(|name| name.eq_ignore_ascii_case("password"))
-    });
-    let password = if sent {
-        prepared.user.password.take()
-    } else {
-        existing.password.clone()
-    };
     prepared.user = keep_immutable(&existing, &prepared.user, definition)?;
-    prepared.user.password = password;
     let user = store.replace(id, prepared).await?;
     check_issued_id(user.id.as_ref())?;
     Ok(user)
@@ -311,18 +297,34 @@ pub async fn patch_user(
     comparison: &impl UserNameComparison,
 ) -> Result<ScimUser, Error> {
     let existing = get_user(store, id).await?;
-    let mut resource =
+    // The JSON form of a user never holds its password (RFC 7643 §4.1.1).
+    let resource =
         serde_json::to_value(&existing).map_err(|error| Error::Backend(Box::new(error)))?;
-    // The JSON form of a user never holds its password (RFC 7643 §4.1.1):
-    // it comes back here, so that an operation can keep, change or remove it.
-    if let (Some(password), Some(members)) = (&existing.password, resource.as_object_mut()) {
-        members.insert("password".into(), password.expose_secret().into());
-    }
     let patched = request.apply(&resource, definition.core(), definition.extensions())?;
-    let prepared = prepare_user(&patched, definition, comparison)?;
+    let mut prepared = prepare_user(&patched, definition, comparison)?;
+    // A remove leaves no "password" in the result: prepare_user reads that
+    // as a password left as it is.
+    let targets_password = request
+        .operations
+        .iter()
+        .any(|operation| targets_the_password(operation, definition.core()));
+    if targets_password && matches!(prepared.password, PasswordChange::Unchanged) {
+        prepared.password = PasswordChange::Removed;
+    }
     let user = store.replace(id, prepared).await?;
     check_issued_id(user.id.as_ref())?;
     Ok(user)
+}
+
+fn targets_the_password(operation: &PatchOperation, core: &Schema) -> bool {
+    let Some(PatchPath::Attribute(path)) = &operation.path else {
+        return false;
+    };
+    path.sub_attribute().is_none()
+        && path.name().eq_ignore_ascii_case("password")
+        && path
+            .uri()
+            .is_none_or(|uri| uri.eq_ignore_ascii_case(&core.id))
 }
 
 /// Deletes the user with this `id` ([RFC 7644 §3.6]).

@@ -51,17 +51,17 @@ pub use resource::{
     Address, AddressType, AttributeType, AuthenticationScheme, AuthenticationSchemeType,
     BulkCapability, Capability, Email, EmailType, EnterpriseUser, Entitlement, ExternalId,
     FilterCapability, Group, GroupMembership, GroupMembershipType, Im, ImType, Manager, MemberRef,
-    MemberType, Meta, Mutability, Name, NfcLowercase, Pagination, PhoneNumber, PhoneNumberType,
-    Photo, PhotoType, ResourceDefinition, ResourceId, ResourceType, Returned, Role, Schema,
-    SchemaAttribute, SchemaExtension, ScimUser, ServiceProviderConfig, Uniqueness, UserName,
-    UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
+    MemberType, Meta, Mutability, Name, NfcLowercase, Pagination, Password, PhoneNumber,
+    PhoneNumberType, Photo, PhotoType, ResourceDefinition, ResourceId, ResourceType, Returned,
+    Role, Schema, SchemaAttribute, SchemaExtension, ScimUser, ServiceProviderConfig, Uniqueness,
+    UserName, UserNameComparison, UserNameKey, UsernameCaseMapped, X509Certificate,
 };
 #[cfg(feature = "tower")]
 pub use server::ScimBody;
 #[cfg(feature = "http")]
 pub use server::{MAX_SCIM_BODY_BYTES, ScimService};
 pub use store::{
-    ListQuery, Listed, PreparedUser, ScimGroupStore, ScimUserStore, create_group, create_user,
-    delete_group, delete_user, get_group, get_user, list_groups, list_users, patch_group,
-    patch_user, prepare_group, prepare_user, replace_group, replace_user,
+    ListQuery, Listed, PasswordChange, PreparedUser, ScimGroupStore, ScimUserStore, create_group,
+    create_user, delete_group, delete_user, get_group, get_user, list_groups, list_users,
+    patch_group, patch_user, prepare_group, prepare_user, replace_group, replace_user,
 };

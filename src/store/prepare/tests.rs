@@ -252,3 +252,32 @@ fn keeps_the_display_of_the_members_of_a_group() -> Result<(), Error> {
     );
     Ok(())
 }
+
+fn password_of(prepared: &PreparedUser) -> Option<&str> {
+    match &prepared.password {
+        PasswordChange::Set(password) => Some(password.expose()),
+        PasswordChange::Unchanged | PasswordChange::Removed => None,
+    }
+}
+
+#[test]
+fn gives_the_password_of_the_body_apart_from_the_user() -> Result<(), Error> {
+    // RFC 7643 §4.1.1: a service provider that holds the password "SHOULD"
+    // hash it, so the store gets it apart from the attributes it returns.
+    let prepared = prepare(json!({ "userName": "bjensen", "password": "t1meMa$heen" }))?;
+
+    assert_eq!(password_of(&prepared), Some("t1meMa$heen"));
+    assert!(prepared.user.password.is_none());
+    Ok(())
+}
+
+#[test]
+fn removes_the_password_that_the_body_sets_to_null_and_keeps_the_one_it_leaves_out()
+-> Result<(), Error> {
+    let removed = prepare(json!({ "userName": "bjensen", "Password": null }))?;
+    let left_out = prepare(json!({ "userName": "bjensen" }))?;
+
+    assert!(matches!(removed.password, PasswordChange::Removed));
+    assert!(matches!(left_out.password, PasswordChange::Unchanged));
+    Ok(())
+}

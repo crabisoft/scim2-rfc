@@ -3,20 +3,42 @@ use serde_json::{Map, Value};
 use crate::filter::has_value;
 use crate::resource::{boolean_from_text, common_attributes};
 use crate::{
-    AttributeType, Error, Group, Mutability, ResourceDefinition, SchemaAttribute, ScimUser,
-    UserNameComparison, UserNameKey,
+    AttributeType, Error, Group, Mutability, Password, ResourceDefinition, SchemaAttribute,
+    ScimUser, UserNameComparison, UserNameKey,
 };
 
 /// A user ready for the store: the representation of a request with the
-/// rules of the service provider applied, and the comparison key of its user
-/// name.
+/// rules of the service provider applied, the comparison key of its user
+/// name, and what the request does to the password.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct PreparedUser {
-    /// The user to store.
+    /// The user to store. Its `password` is always `None`: the password is
+    /// in [`PreparedUser::password`].
     pub user: ScimUser,
     /// The comparison key of the user name, which the store keeps unique.
     pub user_name_key: UserNameKey,
+    /// What the request does to the password.
+    pub password: PasswordChange,
+}
+
+/// What a request does to the password of a user.
+///
+/// A client never reads the password ([RFC 7643 §4.1.1]), so a request that
+/// leaves it out keeps it. A store that keeps the password locally hashes
+/// the value of [`PasswordChange::Set`], as RFC 7643 §4.1.1 recommends.
+///
+/// [RFC 7643 §4.1.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.1
+#[derive(Debug, Clone)]
+pub enum PasswordChange {
+    /// The request leaves the password as it is. A new user has no
+    /// password.
+    Unchanged,
+    /// The request sets this password, in cleartext.
+    Set(Password),
+    /// The request removes the password: a PUT that sets it to `null`, or a
+    /// PATCH that removes it.
+    Removed,
 }
 
 /// Prepares the body of a request that creates or replaces a user.
@@ -29,13 +51,27 @@ pub fn prepare_user(
     definition: &ResourceDefinition,
     comparison: &impl UserNameComparison,
 ) -> Result<PreparedUser, Error> {
-    let user: ScimUser = read_defined_part(body, definition)?;
+    let mut user: ScimUser = read_defined_part(body, definition)?;
     let Some(user_name) = &user.user_name else {
         return Err(Error::InvalidValue("userName is required".into()));
     };
+    let user_name_key = comparison.key(user_name)?;
+    // A client never reads the password (RFC 7643 §4.1.1): a body that
+    // leaves it out keeps it, and a "null" removes it.
+    let sent = body.as_object().is_some_and(|members| {
+        members
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case("password"))
+    });
+    let password = match user.password.take() {
+        Some(password) => PasswordChange::Set(password),
+        None if sent => PasswordChange::Removed,
+        None => PasswordChange::Unchanged,
+    };
     Ok(PreparedUser {
-        user_name_key: comparison.key(user_name)?,
         user,
+        user_name_key,
+        password,
     })
 }
 

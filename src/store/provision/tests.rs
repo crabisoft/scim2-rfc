@@ -1,9 +1,8 @@
-use secrecy::ExposeSecret;
 use serde_json::json;
 
 use super::*;
 use crate::store::{ListQuery, Listed, ScimGroupStore, ScimUserStore};
-use crate::testing::{FixedIdUsers, FixedListUsers, MemGroups, MemUsers, block_on};
+use crate::testing::{FixedIdUsers, FixedListUsers, MemGroups, MemUsers, RecordingUsers, block_on};
 use crate::{Group, ResourceDefinition, UserName, UsernameCaseMapped};
 
 const USER: &str = "urn:ietf:params:scim:schemas:core:2.0:User";
@@ -102,7 +101,11 @@ fn gets_a_user_by_its_id_or_finds_none() -> Result<(), Error> {
     Ok(())
 }
 
-fn replace(users: &MemUsers, id: &ResourceId, body: serde_json::Value) -> Result<ScimUser, Error> {
+fn replace(
+    users: &impl ScimUserStore,
+    id: &ResourceId,
+    body: serde_json::Value,
+) -> Result<ScimUser, Error> {
     block_on(replace_user(
         users,
         id,
@@ -467,10 +470,7 @@ fn keeps_an_immutable_sub_attribute_of_a_single_valued_attribute() -> Result<(),
 }
 
 fn stored_password(users: &MemUsers, id: &ResourceId) -> Result<Option<String>, Error> {
-    let user = block_on(get_user(users, id))??;
-    Ok(user
-        .password
-        .map(|password| password.expose_secret().to_owned()))
+    users.password_of(id)
 }
 
 #[test]
@@ -713,7 +713,7 @@ fn lists_the_groups_that_match_in_sorted_pages() -> Result<(), Error> {
 const PATCH_OP: &str = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
 
 fn patch(
-    users: &MemUsers,
+    users: &impl ScimUserStore,
     id: &ResourceId,
     operations: serde_json::Value,
 ) -> Result<ScimUser, Error> {
@@ -809,5 +809,51 @@ fn patches_the_members_of_a_group() -> Result<(), Error> {
         .filter_map(|member| member.value.as_deref())
         .collect();
     assert_eq!(members, ["user-2"]);
+    Ok(())
+}
+
+#[test]
+fn never_gives_back_to_the_store_the_password_that_it_reads() -> Result<(), Error> {
+    // RFC 7643 §4.1.1: a store "SHOULD" hash the password. A password that
+    // the store returns can be a hash, which the store must not get again
+    // as a new password.
+    let users = RecordingUsers::with_password("hash-of-t1meMa$heen")?;
+    let id = ResourceId::parse(RecordingUsers::ID)?;
+
+    replace(&users, &id, json!({ "userName": "bjensen" }))?;
+    patch(
+        &users,
+        &id,
+        json!([{ "op": "replace", "path": "displayName", "value": "Babs" }]),
+    )?;
+
+    let replaced = users.replaced()?;
+    assert_eq!(replaced.len(), 2);
+    for prepared in replaced {
+        assert!(prepared.user.password.is_none());
+        assert!(matches!(prepared.password, PasswordChange::Unchanged));
+    }
+    Ok(())
+}
+
+#[test]
+fn keeps_the_password_when_a_patch_removes_another_attribute() -> Result<(), Error> {
+    let users = MemUsers::default();
+    let created = create(
+        &users,
+        json!({ "userName": "bjensen", "displayName": "Babs", "password": "t1meMa$heen" }),
+    )?;
+    let id = created.id.ok_or_else(|| Error::NotFound("no id".into()))?;
+
+    patch(
+        &users,
+        &id,
+        json!([{ "op": "remove", "path": "displayName" }]),
+    )?;
+
+    assert_eq!(
+        stored_password(&users, &id)?.as_deref(),
+        Some("t1meMa$heen")
+    );
     Ok(())
 }

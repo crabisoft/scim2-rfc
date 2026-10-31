@@ -27,7 +27,7 @@ pub(crate) use schemas::USER_SCHEMA;
 pub(crate) use text_boolean::boolean_from_text;
 pub use user::{
     Address, AddressType, Email, EmailType, EnterpriseUser, Entitlement, GroupMembership,
-    GroupMembershipType, Im, ImType, Manager, Name, NfcLowercase, PhoneNumber, PhoneNumberType,
-    Photo, PhotoType, Role, ScimUser, UserName, UserNameComparison, UserNameKey,
+    GroupMembershipType, Im, ImType, Manager, Name, NfcLowercase, Password, PhoneNumber,
+    PhoneNumberType, Photo, PhotoType, Role, ScimUser, UserName, UserNameComparison, UserNameKey,
     UsernameCaseMapped, X509Certificate,
 };

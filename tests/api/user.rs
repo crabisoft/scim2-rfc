@@ -1,4 +1,4 @@
-use scim2_rfc::{Error, ScimUser, UserName, UserNameComparison, UserNameKey};
+use scim2_rfc::{Error, Password, ScimUser, UserName, UserNameComparison, UserNameKey};
 
 #[test]
 fn round_trips_the_full_user_example_of_rfc_7643() {
@@ -10,6 +10,17 @@ fn round_trips_the_full_user_example_of_rfc_7643() {
     assert!(user.extensions.is_empty(), "{:?}", user.extensions.keys());
     input.as_object_mut().unwrap().remove("password");
     assert_eq!(serde_json::to_value(&user).unwrap(), input);
+}
+
+#[test]
+fn reads_the_password_of_the_full_user_example_of_rfc_7643() {
+    let user: ScimUser =
+        serde_json::from_str(include_str!("../fixtures/rfc7643_full_user.json")).unwrap();
+
+    assert_eq!(
+        user.password.as_ref().map(Password::expose),
+        Some("t1meMa$heen")
+    );
 }
 
 #[test]
