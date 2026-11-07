@@ -24,6 +24,8 @@ mod query;
 #[cfg(feature = "tower")]
 #[path = "api/service.rs"]
 mod service;
+#[path = "api/sqlite.rs"]
+mod sqlite;
 #[cfg(feature = "tower")]
 #[path = "api/support.rs"]
 mod support;

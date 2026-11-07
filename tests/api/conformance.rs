@@ -12,6 +12,7 @@ use serde::Deserialize;
 use scim2_rfc::ScimService;
 use scim2_rfc::bytes::Bytes;
 
+use crate::sqlite::store::{SqliteGroups, SqliteUsers, open_in_memory};
 use crate::support::{FailingUsers, Groups, SpacedIdUsers, Users};
 use crate::transport::{Server, Transport};
 
@@ -190,6 +191,10 @@ struct Expected {
     // The JSON pointers that the body does not hold.
     #[serde(default)]
     absent: Vec<String>,
+    // The values that the body does not hold at these JSON pointers, such as
+    // a read-only value that the request sent.
+    #[serde(default)]
+    unequal: std::collections::BTreeMap<String, serde_json::Value>,
     // The headers that the answer does not hold.
     #[serde(default)]
     absent_headers: Vec<String>,
@@ -299,6 +304,14 @@ fn judge(expected: &Expected, answer: &Answer) -> Option<String> {
             return Some(reason);
         }
     }
+    if let Some(pointer) = expected
+        .unequal
+        .iter()
+        .find(|(pointer, value)| answer.body.pointer(pointer) == Some(value))
+        .map(|(pointer, _)| pointer)
+    {
+        return Some(format!("{pointer} keeps the value of the request"));
+    }
     if let Some(name) = expected
         .absent_headers
         .iter()
@@ -315,24 +328,49 @@ fn judge(expected: &Expected, answer: &Answer) -> Option<String> {
 
 // Returns the cases whose answer through `transport` is not the expected
 // one, with the reason.
-async fn failures_through(transport: Transport) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+// The stores of the cases without a store of their own.
+#[derive(Clone, Copy)]
+enum Stores {
+    // The stores in memory of the tests.
+    Memory,
+    // The stores of the SQLite example.
+    Sqlite,
+}
+
+async fn failures_through(
+    transport: Transport,
+    stores: Stores,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let mut failures = Vec::new();
     for case in cases()? {
-        let server = match case.store.as_deref() {
-            None => {
+        let server = match (case.store.as_deref(), stores) {
+            (None, Stores::Memory) => {
                 let service = ScimService::new(Users::default(), Groups::default(), BASE_URL);
                 transport.serve(service).await
             }
-            Some("spaced-ids") => {
+            (None, Stores::Sqlite) => {
+                let pool = open_in_memory().await?;
+                let service = ScimService::new(
+                    SqliteUsers::new(pool.clone()),
+                    SqliteGroups::new(pool),
+                    BASE_URL,
+                );
+                transport.serve(service).await
+            }
+            // A case with a store of its own runs once.
+            (Some(_), Stores::Sqlite) => continue,
+            (Some("spaced-ids"), Stores::Memory) => {
                 let service =
                     ScimService::new(SpacedIdUsers::default(), Groups::default(), BASE_URL);
                 transport.serve(service).await
             }
-            Some("failing") => {
+            (Some("failing"), Stores::Memory) => {
                 let service = ScimService::new(FailingUsers, Groups::default(), BASE_URL);
                 transport.serve(service).await
             }
-            Some(other) => return Err(format!("{}: unknown store {other}", case.id).into()),
+            (Some(other), Stores::Memory) => {
+                return Err(format!("{}: unknown store {other}", case.id).into());
+            }
         };
         for given in &case.given {
             let answer = send(&server, given).await?;
@@ -369,7 +407,19 @@ async fn failures_through(transport: Transport) -> Result<Vec<String>, Box<dyn s
 async fn gives_the_expected_answer_to_every_case() -> Result<(), Box<dyn std::error::Error>> {
     let mut failures = Vec::new();
     for transport in [Transport::Direct, Transport::Axum, Transport::Warp] {
-        failures.append(&mut failures_through(transport).await?);
+        failures.append(&mut failures_through(transport, Stores::Memory).await?);
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn gives_the_expected_answer_to_every_case_with_the_sqlite_stores()
+-> Result<(), Box<dyn std::error::Error>> {
+    let mut failures = Vec::new();
+    for transport in [Transport::Direct, Transport::Axum, Transport::Warp] {
+        failures.append(&mut failures_through(transport, Stores::Sqlite).await?);
     }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -380,7 +430,8 @@ async fn gives_the_expected_answer_to_every_case() -> Result<(), Box<dyn std::er
 #[actix_web::test]
 async fn gives_the_expected_answer_to_every_case_through_actix_web()
 -> Result<(), Box<dyn std::error::Error>> {
-    let failures = failures_through(Transport::ActixWeb).await?;
+    let mut failures = failures_through(Transport::ActixWeb, Stores::Memory).await?;
+    failures.append(&mut failures_through(Transport::ActixWeb, Stores::Sqlite).await?);
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     Ok(())

@@ -223,7 +223,7 @@
       "path": "/Users/user-1",
       "body": { "userName": "bjensen", "title": "Guide", "id": "other", "meta": { "created": "2001-01-01T00:00:00Z" } }
     },
-    "expected": { "status": 200, "body": { "id": "user-1", "title": "Guide" }, "absent": ["/displayName", "/meta/created"] }
+    "expected": { "status": 200, "body": { "id": "user-1", "title": "Guide" }, "absent": ["/displayName"], "unequal": { "/meta/created": "2001-01-01T00:00:00Z" } }
     },
   {
     "id": "patch-an-attribute-that-the-schemas-do-not-define",

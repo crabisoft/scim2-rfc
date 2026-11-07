@@ -10,8 +10,11 @@ use warp::http::HeaderMap;
 #[path = "../common/memory.rs"]
 mod memory;
 mod scim;
+#[path = "../common/server.rs"]
+mod server;
 
-use memory::{PREFIX, Settings, is_authorized, memory_service, unauthorized};
+use memory::memory_service;
+use server::{PREFIX, Settings, is_authorized, unauthorized};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

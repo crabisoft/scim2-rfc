@@ -48,6 +48,10 @@ proptest = "1.11.0"
 tokio = { version = "1.54.1", features = ["macros", "net", "rt", "rt-multi-thread"] }
 tower = { version = "0.5.3", features = ["util"] }
 warp = { version = "0.4.4", features = ["server", "test"] }
+# The SQLite example keeps the resources in a database and hashes the
+# passwords.
+argon2 = "0.6.0"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 [[example]]
 name = "axum"
@@ -60,6 +64,10 @@ required-features = ["http"]
 [[example]]
 name = "warp"
 required-features = ["http"]
+
+[[example]]
+name = "sqlite"
+required-features = ["tower"]
 
 [lints.rust]
 unsafe_code = "forbid"

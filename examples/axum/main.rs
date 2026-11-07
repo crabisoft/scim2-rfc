@@ -12,8 +12,11 @@ use axum::response::{IntoResponse, Response};
 
 #[path = "../common/memory.rs"]
 mod memory;
+#[path = "../common/server.rs"]
+mod server;
 
-use memory::{PREFIX, Settings, is_authorized, memory_service, unauthorized};
+use memory::memory_service;
+use server::{PREFIX, Settings, is_authorized, unauthorized};
 
 // Lets through the requests that carry the bearer token.
 async fn authenticate(token: String, request: Request, next: Next) -> Response {

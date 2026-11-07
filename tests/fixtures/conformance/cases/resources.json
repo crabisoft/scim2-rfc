@@ -35,9 +35,9 @@
         "id": "user-1"
       },
       "absent": [
-        "/groups",
-        "/meta/created"
-      ]
+        "/groups"
+      ],
+      "unequal": { "/meta/created": "2001-01-01T00:00:00Z" }
     }
   },
   {

@@ -5,9 +5,36 @@ use crate::{Error, Group, ResourceId, ScimUser};
 
 /// The storage of the users, which the application implements.
 ///
-/// The store keeps the users, issues their `id`, and keeps the comparison
-/// key of each user name unique. The SCIM rules apply before the store:
-/// [`crate::create_user`] and the other functions of the crate call it.
+/// The SCIM rules apply before the store: [`crate::create_user`] and the
+/// other functions of the crate call it.
+///
+/// # Responsibilities
+///
+/// - **The `id`.** The store issues the `id` of each user. The `id` is
+///   unique across all the resources of the service provider, users and
+///   groups. It never goes to another resource, even after a delete
+///   ([RFC 7643 §3.1]).
+/// - **The user name.** The store keeps [`PreparedUser::user_name_key`]
+///   unique, and returns [`Error::UniquenessConflict`] for a second user
+///   with the same key ([RFC 7643 §4.1.1]). In a database, a unique index on
+///   the key does this.
+/// - **The password.** The store applies [`PreparedUser::password`]. A
+///   store that keeps the password locally keeps a hash of it. The store
+///   never returns the password, in any form ([RFC 7643 §4.1.1]).
+/// - **The groups.** The `groups` of a user are read-only: the store
+///   computes them from the members of the groups ([RFC 7643 §4.1.2]).
+/// - **The dates.** The store can set `meta.created` and
+///   `meta.lastModified`. `ScimService` sets `meta.resourceType` and
+///   `meta.location`.
+/// - **The lists.** The store applies as much of a [`ListQuery`] as it can,
+///   and [`Listed`] tells the crate what is left to do.
+///
+/// The `sqlite` example of the repository implements this trait on a SQLite
+/// database.
+///
+/// [RFC 7643 §3.1]: https://www.rfc-editor.org/rfc/rfc7643#section-3.1
+/// [RFC 7643 §4.1.1]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.1
+/// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 pub trait ScimUserStore: Sync {
     /// Returns the user with this `id`, or `None` when there is none.
     ///
@@ -72,9 +99,22 @@ pub trait ScimUserStore: Sync {
 
 /// The storage of the groups, which the application implements.
 ///
-/// The store keeps the groups and issues their `id`. The SCIM rules apply
-/// before the store: [`crate::create_group`] and the other functions of the
-/// crate call it.
+/// The SCIM rules apply before the store: [`crate::create_group`] and the
+/// other functions of the crate call it.
+///
+/// # Responsibilities
+///
+/// - **The `id`.** The store issues the `id` of each group, with the same
+///   rules as for a user ([RFC 7643 §3.1]).
+/// - **The members.** The store keeps the members of each group. The
+///   `groups` of each user come from them ([RFC 7643 §4.1.2]).
+/// - **The dates.** The store can set `meta.created` and
+///   `meta.lastModified`.
+/// - **The lists.** The store applies as much of a [`ListQuery`] as it can,
+///   and [`Listed`] tells the crate what is left to do.
+///
+/// [RFC 7643 §3.1]: https://www.rfc-editor.org/rfc/rfc7643#section-3.1
+/// [RFC 7643 §4.1.2]: https://www.rfc-editor.org/rfc/rfc7643#section-4.1.2
 pub trait ScimGroupStore: Sync {
     /// Returns the group with this `id`, or `None` when there is none.
     ///
