@@ -17,7 +17,10 @@
 //!   for the frameworks built on `tower`. It activates `http`.
 //!
 //! The examples `axum`, `actix_web` and `warp` of the repository serve
-//! [`ScimService`] with these three frameworks.
+//! [`ScimService`] with these three frameworks. The example `sqlite`
+//! implements [`ScimUserStore`] and [`ScimGroupStore`] on a SQLite
+//! database: it issues the ids, keeps the user names unique, hashes the
+//! passwords and computes the groups of each user.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
