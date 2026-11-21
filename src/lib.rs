@@ -21,7 +21,9 @@
 //! implements [`ScimUserStore`] and [`ScimGroupStore`] on a SQLite
 //! database: it issues the ids, keeps the user names unique, hashes the
 //! passwords and computes the groups of each user.
-
+//!
+#![cfg_attr(feature = "http", doc = "[`ScimService`]: ScimService")]
+#![cfg_attr(not(feature = "http"), doc = "[`ScimService`]: #features")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 mod date_time;
