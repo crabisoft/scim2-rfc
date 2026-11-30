@@ -14,7 +14,9 @@ fn sub_attributes(attribute: &str) -> Vec<SchemaAttribute> {
 }
 
 fn matches(filter: &str, value: &Value, attributes: &[SchemaAttribute]) -> bool {
-    Filter::parse(filter).unwrap().matches(value, attributes)
+    Filter::parse(filter)
+        .unwrap()
+        .matches_record(value, attributes)
 }
 
 #[test]

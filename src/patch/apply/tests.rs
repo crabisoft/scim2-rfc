@@ -841,3 +841,34 @@ fn unassigns_an_attribute_set_to_null() {
         ))
     );
 }
+
+#[test]
+fn accepts_only_a_date_and_a_time_for_a_date_time_attribute() {
+    let mut core = Schema::user();
+    core.attributes.push(SchemaAttribute {
+        r#type: crate::AttributeType::DateTime,
+        ..SchemaAttribute::string("hiredAt", "The date and time of hire.")
+    });
+    let replace = |value: Value| {
+        PatchRequest::try_from(json!({
+            "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+            "Operations": [{ "op": "replace", "path": "hiredAt", "value": value }],
+        }))
+        .unwrap()
+        .apply(&a_user(), &core, &[])
+    };
+
+    assert_eq!(
+        replace(json!("2011-05-13T06:42:34+02:00")).ok(),
+        Some(with(
+            a_user(),
+            "hiredAt",
+            json!("2011-05-13T06:42:34+02:00")
+        ))
+    );
+    // RFC 7643 §2.3.5: a dateTime "MUST include both a date and a time".
+    assert!(matches!(
+        replace(json!("2011-05-13")),
+        Err(Error::InvalidValue(_))
+    ));
+}

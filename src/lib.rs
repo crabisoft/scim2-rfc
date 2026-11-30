@@ -4,6 +4,7 @@
 //! PATCH semantics of RFC 7644. It does no I/O: the caller keeps
 //! control of storage and transport.
 
+mod date_time;
 mod error;
 mod filter;
 mod message;

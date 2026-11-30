@@ -1,15 +1,68 @@
-use std::borrow::Cow;
-
 use serde_json::Value;
+use unicode_normalization::UnicodeNormalization;
 
 use super::attribute_path::find_by_name;
-use super::{CompareOperator, CompareValue, Filter};
-use crate::SchemaAttribute;
+use super::{AttributePath, CompareOperator, CompareValue, Filter};
+use crate::date_time::parse_date_time;
+use crate::{AttributeType, Schema, SchemaAttribute};
 
 impl Filter {
-    /// Returns whether a JSON object matches the filter. `attributes` defines
-    /// the attributes of the object.
-    pub(crate) fn matches(&self, value: &Value, attributes: &[SchemaAttribute]) -> bool {
+    /// Returns whether a resource matches the filter. `core` and `extensions`
+    /// are the schemas of the resource.
+    pub fn matches(&self, resource: &Value, core: &Schema, extensions: &[Schema]) -> bool {
+        match self {
+            Filter::Compare {
+                path,
+                operator,
+                value: expected,
+            } => {
+                let mut attribute = path.resolve(core, extensions);
+                let mut actual = values_at(resource, path, core, extensions);
+                // RFC 7644 §3.4.2.2 asks for a sub-attribute of a complex
+                // attribute, but its own example "emails co" has none: the
+                // comparison uses the "value" sub-attribute.
+                if let Some(complex) =
+                    attribute.filter(|attribute| attribute.r#type == AttributeType::Complex)
+                {
+                    attribute = find_by_name(&complex.sub_attributes, "value");
+                    actual = actual
+                        .into_iter()
+                        .map(|value| member(value, "value").unwrap_or(&Value::Null))
+                        .collect();
+                }
+                if actual.is_empty() {
+                    return compare(&Value::Null, *operator, expected, attribute);
+                }
+                actual
+                    .into_iter()
+                    .any(|actual| compare(actual, *operator, expected, attribute))
+            }
+            Filter::Present(path) => values_at(resource, path, core, extensions)
+                .into_iter()
+                .any(has_value),
+            Filter::And(left, right) => {
+                left.matches(resource, core, extensions)
+                    && right.matches(resource, core, extensions)
+            }
+            Filter::Or(left, right) => {
+                left.matches(resource, core, extensions)
+                    || right.matches(resource, core, extensions)
+            }
+            Filter::Not(filter) => !filter.matches(resource, core, extensions),
+            Filter::ValuePath { path, filter } => {
+                let sub_attributes = path
+                    .resolve(core, extensions)
+                    .map_or(&[][..], |attribute| &attribute.sub_attributes);
+                values_at(resource, path, core, extensions)
+                    .into_iter()
+                    .any(|record| filter.matches_record(record, sub_attributes))
+            }
+        }
+    }
+
+    /// Returns whether a record, a JSON object such as one value of a complex
+    /// attribute, matches the filter. `attributes` defines its members.
+    pub(crate) fn matches_record(&self, value: &Value, attributes: &[SchemaAttribute]) -> bool {
         match self {
             Filter::Compare {
                 path,
@@ -22,12 +75,12 @@ impl Filter {
             }
             Filter::Present(path) => member(value, path.name()).is_some_and(has_value),
             Filter::And(left, right) => {
-                left.matches(value, attributes) && right.matches(value, attributes)
+                left.matches_record(value, attributes) && right.matches_record(value, attributes)
             }
             Filter::Or(left, right) => {
-                left.matches(value, attributes) || right.matches(value, attributes)
+                left.matches_record(value, attributes) || right.matches_record(value, attributes)
             }
-            Filter::Not(filter) => !filter.matches(value, attributes),
+            Filter::Not(filter) => !filter.matches_record(value, attributes),
             _ => false,
         }
     }
@@ -72,28 +125,49 @@ fn compare(
         return !compare(actual, CompareOperator::Equal, expected, attribute);
     }
     match (actual, expected) {
+        // RFC 7644 §3.4.2.2 orders dateTime values in time. "eq" compares them
+        // in time too, so that two texts of one instant are equal. "co", "sw"
+        // and "ew" look at the text.
+        (Value::String(actual), CompareValue::String(expected))
+            if attribute.is_some_and(|attribute| attribute.r#type == AttributeType::DateTime)
+                && !matches!(
+                    operator,
+                    CompareOperator::Contains
+                        | CompareOperator::StartsWith
+                        | CompareOperator::EndsWith
+                ) =>
+        {
+            let (Some(actual), Some(expected)) =
+                (parse_date_time(actual), parse_date_time(expected))
+            else {
+                return false;
+            };
+            match operator {
+                CompareOperator::Equal => actual == expected,
+                CompareOperator::GreaterThan => actual > expected,
+                CompareOperator::GreaterThanOrEqual => actual >= expected,
+                CompareOperator::LessThan => actual < expected,
+                CompareOperator::LessThanOrEqual => actual <= expected,
+                _ => false,
+            }
+        }
         (Value::String(actual), CompareValue::String(expected)) => {
             // RFC 7644 §3.4.2.2: the "caseExact" characteristic of the
-            // attribute decides the case sensitivity.
+            // attribute decides the case sensitivity. RFC 7644 §7.8: the
+            // strings are prepared first, here in Unicode form NFC.
             let exact = attribute.and_then(|attribute| attribute.case_exact) == Some(true);
-            let (actual, expected) = if exact {
-                (
-                    Cow::Borrowed(actual.as_str()),
-                    Cow::Borrowed(expected.as_str()),
-                )
-            } else {
-                (
-                    Cow::Owned(actual.to_lowercase()),
-                    Cow::Owned(expected.to_lowercase()),
-                )
+            let prepare = |text: &str| {
+                let text: String = text.nfc().collect();
+                if exact { text } else { text.to_lowercase() }
             };
+            let (actual, expected) = (prepare(actual), prepare(expected));
             match operator {
                 CompareOperator::Equal => actual == expected,
                 // Handled above, as the negation of "eq".
                 CompareOperator::NotEqual => false,
-                CompareOperator::Contains => actual.contains(expected.as_ref()),
-                CompareOperator::StartsWith => actual.starts_with(expected.as_ref()),
-                CompareOperator::EndsWith => actual.ends_with(expected.as_ref()),
+                CompareOperator::Contains => actual.contains(&expected),
+                CompareOperator::StartsWith => actual.starts_with(&expected),
+                CompareOperator::EndsWith => actual.ends_with(&expected),
                 // RFC 7644 §3.4.2.2: "For string attribute types, this is a
                 // lexicographical comparison".
                 CompareOperator::GreaterThan => actual > expected,
@@ -121,6 +195,42 @@ fn compare(
         }
         (Value::Null, CompareValue::Null) => operator == CompareOperator::Equal,
         _ => false,
+    }
+}
+
+// Returns the values of the attribute at `path` in a resource: each value of
+// a multi-valued attribute, and `null` for a value without the sub-attribute.
+fn values_at<'a>(
+    resource: &'a Value,
+    path: &AttributePath,
+    core: &Schema,
+    extensions: &[Schema],
+) -> Vec<&'a Value> {
+    // RFC 7643 §3.3: the attributes of an extension are in a container named
+    // by the URN of the extension.
+    let container = match path.uri() {
+        None => Some(resource),
+        Some(uri) if uri.eq_ignore_ascii_case(&core.id) => Some(resource),
+        Some(uri)
+            if extensions
+                .iter()
+                .any(|schema| schema.id.eq_ignore_ascii_case(uri)) =>
+        {
+            member(resource, uri)
+        }
+        Some(_) => None,
+    };
+    let values = match container.and_then(|container| member(container, path.name())) {
+        None => Vec::new(),
+        Some(Value::Array(values)) => values.iter().collect(),
+        Some(value) => vec![value],
+    };
+    match path.sub_attribute() {
+        Some(sub_attribute) => values
+            .into_iter()
+            .map(|value| member(value, sub_attribute).unwrap_or(&Value::Null))
+            .collect(),
+        None => values,
     }
 }
 

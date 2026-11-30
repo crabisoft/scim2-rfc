@@ -124,3 +124,33 @@ fn keeps_every_known_attribute_when_strict() {
         assert!(check_strict(text).is_ok(), "{text}");
     }
 }
+
+#[test]
+fn rejects_a_text_that_is_not_a_date_time_for_a_date_time_attribute() {
+    // RFC 7643 §2.3.5: a dateTime "MUST include both a date and a time".
+    let invalid = [
+        r#"meta.lastModified gt "not a date""#,
+        r#"meta.lastModified eq "2011-05-13""#,
+        r#"meta.created ne "2011-05-13T04:42""#,
+    ];
+
+    for text in invalid {
+        assert!(
+            matches!(check(text), Err(Error::InvalidFilter(_))),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn keeps_a_date_time_or_a_part_of_its_text() {
+    for text in [
+        r#"meta.lastModified gt "2011-05-13T04:42:34Z""#,
+        r#"meta.lastModified sw "2011""#,
+        r#"meta.lastModified co "05-13""#,
+        r#"meta.lastModified ew "Z""#,
+        "meta.lastModified eq null",
+    ] {
+        assert!(check(text).is_ok(), "{text}");
+    }
+}

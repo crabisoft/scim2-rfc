@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 use super::{PatchOperation, PatchPath, PatchRequest, PatchVerb};
+use crate::date_time::parse_date_time;
 use crate::filter::find_by_name;
 use crate::{AttributePath, AttributeType, Error, Filter, Mutability, Schema, SchemaAttribute};
 
@@ -265,7 +266,7 @@ impl Applier<'_> {
                 };
                 if let Some(Value::Array(values)) = object.get_mut(&name) {
                     // RFC 7644 §3.5.2.2: "the matching records are removed".
-                    values.retain(|value| !filter.matches(value, sub_attributes));
+                    values.retain(|value| !filter.matches_record(value, sub_attributes));
                     // "If the complex multi-valued attribute has no remaining
                     // records, the attribute SHALL be considered unassigned."
                     if values.is_empty() {
@@ -289,7 +290,7 @@ impl Applier<'_> {
                 };
                 if let Some(Value::Array(values)) = object.get_mut(&name) {
                     for value in values.iter_mut() {
-                        if !filter.matches(value, sub_attributes) {
+                        if !filter.matches_record(value, sub_attributes) {
                             continue;
                         }
                         if let Value::Object(record) = value {
@@ -325,7 +326,7 @@ impl Applier<'_> {
                     existing_key(object, path.name()).and_then(|name| object.get_mut(&name));
                 if let Some(Value::Array(values)) = values {
                     for record in values.iter_mut() {
-                        if !filter.matches(record, sub_attributes) {
+                        if !filter.matches_record(record, sub_attributes) {
                             continue;
                         }
                         matched = true;
@@ -490,7 +491,7 @@ impl Applier<'_> {
                 let values = existing_key(object, path.name()).and_then(|name| object.get(&name));
                 let has_value = values.and_then(Value::as_array).is_some_and(|values| {
                     values.iter().any(|record| {
-                        filter.matches(record, &attribute.sub_attributes)
+                        filter.matches_record(record, &attribute.sub_attributes)
                             && record
                                 .as_object()
                                 .and_then(|fields| existing_key(fields, sub_attribute))
@@ -543,12 +544,13 @@ fn conform(value: &Value, attribute: &SchemaAttribute) -> Result<Value, Error> {
         (AttributeType::Boolean, Value::String(text)) if text.eq_ignore_ascii_case("false") => {
             Ok(Value::Bool(false))
         }
+        // RFC 7643 §2.3.5: the value is an xsd:dateTime.
+        (AttributeType::DateTime, Value::String(text)) if parse_date_time(text).is_some() => {
+            Ok(value.clone())
+        }
         (AttributeType::Boolean, Value::Bool(_))
         | (
-            AttributeType::String
-            | AttributeType::Reference
-            | AttributeType::DateTime
-            | AttributeType::Binary,
+            AttributeType::String | AttributeType::Reference | AttributeType::Binary,
             Value::String(_),
         )
         | (AttributeType::Decimal, Value::Number(_)) => Ok(value.clone()),

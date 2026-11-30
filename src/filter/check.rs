@@ -1,5 +1,6 @@
 use super::attribute_path::find_by_name;
 use super::{CompareOperator, CompareValue, Filter};
+use crate::date_time::parse_date_time;
 use crate::{AttributePath, AttributeType, Error, Schema, SchemaAttribute};
 
 impl Filter {
@@ -8,7 +9,8 @@ impl Filter {
     /// # Errors
     ///
     /// Returns [`Error::InvalidFilter`] when the filter compares an attribute in a
-    /// way that its type does not allow.
+    /// way that its type does not allow, such as a `dateTime` attribute with a
+    /// text that is not a date and a time.
     pub fn check(self, core: &Schema, extensions: &[Schema]) -> Result<Self, Error> {
         let checker = Checker {
             core,
@@ -101,6 +103,24 @@ impl<'a> Checker<'a> {
                         "{} has no order",
                         attribute_name(&path)
                     )));
+                }
+                // RFC 7643 §2.3.5: a dateTime value is an xsd:dateTime. "co",
+                // "sw" and "ew" look at a part of its text.
+                let substring = matches!(
+                    operator,
+                    CompareOperator::Contains
+                        | CompareOperator::StartsWith
+                        | CompareOperator::EndsWith
+                );
+                let date_time =
+                    attribute.is_some_and(|attribute| attribute.r#type == AttributeType::DateTime);
+                if let CompareValue::String(text) = &value {
+                    if date_time && !substring && parse_date_time(text).is_none() {
+                        return Err(Error::InvalidFilter(format!(
+                            "{} is a dateTime, not {text:?}",
+                            attribute_name(&path)
+                        )));
+                    }
                 }
                 let equality =
                     matches!(operator, CompareOperator::Equal | CompareOperator::NotEqual);
