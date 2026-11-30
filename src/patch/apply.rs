@@ -222,7 +222,8 @@ impl Applier<'_> {
                 let Some(sub_attribute) = path.sub_attribute() else {
                     // Not in RFC 7644, which reads a remove without filter as
                     // the removal of every value: a remove with a value removes
-                    // only the values it lists, as some clients send it.
+                    // only the values it lists, as some clients send it
+                    // (conformance: patch-remove-the-members-that-the-value-lists).
                     if let (Some(listed), Some(Value::Array(values))) =
                         (&operation.value, object.get_mut(&name))
                     {
@@ -537,7 +538,8 @@ fn conform(value: &Value, attribute: &SchemaAttribute) -> Result<Value, Error> {
     match (attribute.r#type, value) {
         (_, Value::Null) => Ok(Value::Null),
         // Not in RFC 7644: the text "true" or "false", whatever its case,
-        // stands for a boolean, as some clients send it so.
+        // stands for a boolean, as some clients send it so (conformance:
+        // patch-a-boolean-with-a-text).
         (AttributeType::Boolean, Value::String(text)) if text.eq_ignore_ascii_case("true") => {
             Ok(Value::Bool(true))
         }

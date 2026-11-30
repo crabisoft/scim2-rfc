@@ -1,0 +1,401 @@
+[
+  {
+    "id": "create-ignores-read-only-attributes",
+    "requirements": [
+      "7644-3.3-1",
+      "7644-3.3-2",
+      "7644-3.1-4",
+      "7643-3.1-2",
+      "7643-3.1-7",
+      "7643-3.1-11"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User"
+        ],
+        "userName": "bjensen",
+        "id": "chosen-by-the-client",
+        "groups": [
+          {
+            "value": "group-9"
+          }
+        ],
+        "meta": {
+          "created": "2001-01-01T00:00:00Z"
+        }
+      }
+    },
+    "expected": {
+      "status": 201,
+      "body": {
+        "id": "user-1"
+      },
+      "absent": [
+        "/groups",
+        "/meta/created"
+      ]
+    }
+  },
+  {
+    "id": "create-a-duplicate-user-name",
+    "requirements": [
+      "7644-3.3-6",
+      "7644-3.12-3"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/scim+json"
+      },
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:Error"
+        ],
+        "status": "409",
+        "scimType": "uniqueness"
+      }
+    }
+  },
+  {
+    "id": "put-never-creates",
+    "requirements": [
+      "7644-3.2-3",
+      "7644-3.12-3",
+      "7644-3.5.1-1"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "PUT",
+      "path": "/Users/user-1",
+      "body": {
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 404
+    }
+  },
+  {
+    "id": "error-in-the-body",
+    "requirements": [
+      "7644-3.2-4",
+      "7644-3.12-1",
+      "7644-3.12-2",
+      "7644-3.12-3"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-9"
+    },
+    "expected": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/scim+json"
+      },
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:Error"
+        ],
+        "status": "404"
+      }
+    }
+  },
+  {
+    "id": "delete-answers-204",
+    "requirements": [
+      "7644-3.6-5"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      }
+    ],
+    "request": {
+      "method": "DELETE",
+      "path": "/Users/user-1"
+    },
+    "expected": {
+      "status": 204
+    }
+  },
+  {
+    "id": "deleted-resource-is-not-found",
+    "requirements": [
+      "7644-3.6-1"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/Users/user-1"
+      }
+    ],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+        ],
+        "Operations": [
+          {
+            "op": "replace",
+            "path": "title",
+            "value": "Guide"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 404
+    }
+  },
+  {
+    "id": "deleted-resource-leaves-the-queries",
+    "requirements": [
+      "7644-3.6-2"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/Users/user-1"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "path": "/Users"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "totalResults": 0
+      }
+    }
+  },
+  {
+    "id": "deleted-user-name-is-free-again",
+    "requirements": [
+      "7644-3.6-3",
+      "7644-3.6-4"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/Users/user-1"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 201
+    }
+  },
+  {
+    "id": "utf-8-round-trip",
+    "requirements": [
+      "7644-3.8-1",
+      "7644-3.8-2"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "displayName": "Bärbel Jënsen 李"
+      }
+    },
+    "expected": {
+      "status": 201,
+      "body": {
+        "displayName": "Bärbel Jënsen 李"
+      }
+    }
+  },
+  {
+    "id": "accept-scim-json-or-json",
+    "requirements": [
+      "7644-3.8-4"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-1",
+      "headers": {
+        "accept": "application/json"
+      }
+    },
+    "expected": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/scim+json"
+      }
+    }
+  },
+  {
+    "id": "attributes-keep-the-minimum-set",
+    "requirements": [
+      "7644-3.9-1"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen",
+          "title": "Guide",
+          "displayName": "Babs"
+        }
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-1?attributes=title"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "id": "user-1",
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User"
+        ],
+        "title": "Guide"
+      },
+      "absent": [
+        "/displayName",
+        "/userName"
+      ]
+    }
+  },
+  {
+    "id": "excluded-attributes-keep-the-minimum-set",
+    "requirements": [
+      "7644-3.9-2"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen",
+          "title": "Guide"
+        }
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-1?excludedAttributes=id,schemas,title"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "id": "user-1",
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User"
+        ]
+      },
+      "absent": [
+        "/title"
+      ]
+    }
+  },
+  {
+    "id": "create-with-an-id-to-encode",
+    "requirements": [
+      "7644-1.2-2"
+    ],
+    "conformance": "deviation",
+    "store": "spaced-ids",
+    "reason": "Limit: the router puts the id that the store issues in the location without percent-encoding it; an id with a character outside visible ASCII gets no Location header.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 201,
+      "headers": {
+        "location": "https://example.com/scim/v2/Users/user 1"
+      },
+      "body": {
+        "meta": {
+          "location": "https://example.com/scim/v2/Users/user 1"
+        }
+      }
+    },
+    "letter": {
+      "status": 201,
+      "headers": {
+        "location": "https://example.com/scim/v2/Users/user%201"
+      }
+    }
+  }
+]

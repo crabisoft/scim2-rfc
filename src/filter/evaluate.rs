@@ -33,9 +33,10 @@ impl Filter {
                 {
                     return compare_user_names(&actual, *operator, expected, comparison);
                 }
-                // RFC 7644 §3.4.2.2 asks for a sub-attribute of a complex
-                // attribute, but its own example "emails co" has none: the
-                // comparison uses the "value" sub-attribute.
+                // Not in RFC 7644, which asks for a sub-attribute of a complex
+                // attribute (§3.4.2.2), but its own example "emails co" has
+                // none: the comparison uses the "value" sub-attribute
+                // (conformance: filter-on-a-complex-attribute-without-sub-attribute).
                 if let Some(complex) =
                     attribute.filter(|attribute| attribute.r#type == AttributeType::Complex)
                 {

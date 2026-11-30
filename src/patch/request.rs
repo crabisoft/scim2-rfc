@@ -90,8 +90,9 @@ fn operation(operation: &Value) -> Result<PatchOperation, Error> {
             "a PATCH operation is a JSON object".into(),
         ));
     };
-    // RFC 7644 §3.5.2 writes "add", "remove" and "replace"; some clients
-    // capitalize them ("Replace"), so the case is ignored.
+    // Not in RFC 7644, which writes "add", "remove" and "replace" (§3.5.2):
+    // some clients capitalize them ("Replace"), so the case is ignored
+    // (conformance: patch-op-whatever-its-case).
     let op = member(operation, "op").and_then(Value::as_str);
     let verb = match op.map(str::to_ascii_lowercase).as_deref() {
         Some("add") => PatchVerb::Add,

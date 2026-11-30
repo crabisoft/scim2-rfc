@@ -1,0 +1,111 @@
+[
+  {
+    "id": "service-provider-config-schema",
+    "requirements": [
+      "7644-4-1"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/ServiceProviderConfig"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"
+        ]
+      }
+    }
+  },
+  {
+    "id": "schemas-in-a-list-response",
+    "requirements": [
+      "7644-4-2",
+      "7644-4-3",
+      "7644-3.1-1",
+      "7644-3.1-2"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/Schemas"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+        ],
+        "totalResults": 3,
+        "Resources": [
+          {
+            "id": "urn:ietf:params:scim:schemas:core:2.0:User"
+          },
+          {
+            "id": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
+          },
+          {
+            "id": "urn:ietf:params:scim:schemas:core:2.0:Group"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "resource-types-in-a-list-response",
+    "requirements": [
+      "7644-4-3"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/ResourceTypes"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:ListResponse"
+        ],
+        "totalResults": 2
+      }
+    }
+  },
+  {
+    "id": "discovery-ignores-the-page",
+    "requirements": [
+      "7644-4-4"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/Schemas?count=1&startIndex=2&sortBy=id"
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "totalResults": 3,
+        "startIndex": 1
+      }
+    }
+  },
+  {
+    "id": "discovery-refuses-a-filter",
+    "requirements": [
+      "7644-4-5",
+      "7644-3.12-3"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/ResourceTypes?filter=name%20pr"
+    },
+    "expected": {
+      "status": 403,
+      "body": {
+        "status": "403"
+      }
+    }
+  }
+]

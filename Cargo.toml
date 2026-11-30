@@ -32,9 +32,16 @@ default = ["axum"]
 axum = ["dep:axum"]
 
 [dev-dependencies]
+# The example server needs axum::serve, which the library does not.
+axum = { version = "0.8.9", default-features = false, features = ["http1", "query", "tokio"] }
 http-body-util = "0.1.5"
-tokio = { version = "1.54.1", features = ["macros", "rt"] }
+proptest = "1.11.0"
+tokio = { version = "1.54.1", features = ["macros", "net", "rt", "rt-multi-thread"] }
 tower = { version = "0.5.3", features = ["util"] }
+
+[[example]]
+name = "memory_server"
+required-features = ["axum"]
 
 [lints.rust]
 unsafe_code = "forbid"

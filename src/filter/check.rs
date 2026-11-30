@@ -127,7 +127,8 @@ impl<'a> Checker<'a> {
                 let boolean =
                     attribute.is_some_and(|attribute| attribute.r#type == AttributeType::Boolean);
                 // Not in RFC 7644: the text "true" or "false", whatever its
-                // case, stands for a boolean, as some clients send it so.
+                // case, stands for a boolean, as some clients send it so
+                // (conformance: filter-a-boolean-with-a-text).
                 let value = match value {
                     CompareValue::String(text) if equality && boolean => {
                         if text.eq_ignore_ascii_case("true") {

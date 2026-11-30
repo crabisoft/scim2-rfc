@@ -54,13 +54,27 @@ fn read_defined_part<T: serde::de::DeserializeOwned>(
     body: &Value,
     definition: &ResourceDefinition,
 ) -> Result<T, Error> {
+    // Not in RFC 7643, whose values follow the type and format of their
+    // attribute and give "primary" true once (§2.3.6, §2.4, §4.1.2): the
+    // values of a body are kept
+    // as sent, a binary value that is not base64, a certificate value that
+    // holds several certificates, a country that is not an ISO 3166 code and
+    // several primary values included (conformance:
+    // create-with-a-binary-value-that-is-not-base64, conformance:
+    // create-with-two-certificates-in-one-value, conformance:
+    // create-with-a-country-that-is-not-iso-3166, conformance:
+    // create-with-two-primary-values).
     let defined = defined_part(body, definition);
     check_required(&defined, definition)?;
     serde_json::from_value(defined).map_err(|error| Error::InvalidValue(error.to_string()))
 }
 
 // Returns the body without its read-only attributes and without the
-// attributes that the definition does not name.
+// attributes that the definition does not name. Not in RFC 7643, whose
+// "schemas" only lists the schemas of the resource type (§3): a body that
+// lists another schema is accepted, and the schema is ignored, as RFC 7644
+// §3.3 lets a server ignore POSTed content (conformance:
+// create-with-a-schema-of-another-resource-type).
 fn defined_part(body: &Value, definition: &ResourceDefinition) -> Value {
     let Value::Object(object) = body else {
         return body.clone();

@@ -1,0 +1,159 @@
+[
+  {
+    "id": "list-ignores-unknown-parameters",
+    "requirements": ["7644-3.4.2-1"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?unknownParameter=1" },
+    "expected": { "status": 200 }
+  },
+  {
+    "id": "list-response-fields",
+    "requirements": ["7644-3.4.2-2", "7644-3.4.2-3", "7644-3.4.2-4", "7644-3.4.2-5", "7644-3.4.2-6"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } },
+      { "method": "POST", "path": "/Users", "body": { "userName": "jsmith" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?count=1" },
+    "expected": {
+      "status": 200,
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+        "totalResults": 2,
+        "itemsPerPage": 1,
+        "startIndex": 1,
+        "Resources": [{ "userName": "bjensen" }]
+      }
+    }
+  },
+  {
+    "id": "list-without-match",
+    "requirements": ["7644-3.4.2-7"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=userName%20eq%20%22nobody%22" },
+    "expected": { "status": 200, "body": { "totalResults": 0 } }
+  },
+  {
+    "id": "filter-returns-only-the-matches",
+    "requirements": ["7644-3.4.2.2-1", "7644-3.4.2.2-15"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "title": "Tour Guide" } },
+      { "method": "POST", "path": "/Users", "body": { "userName": "jsmith", "title": "Driver" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?filter=title%20eq%20%22tour%20guide%22" },
+    "expected": {
+      "status": 200,
+      "body": { "totalResults": 1, "Resources": [{ "userName": "bjensen" }] }
+    }
+  },
+  {
+    "id": "filter-without-a-valid-expression",
+    "requirements": ["7644-3.4.2.2-2", "7644-3.4.2.2-3", "7644-3.4.2.2-10"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=title%20eq" },
+    "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
+    "id": "filter-with-an-unknown-operator",
+    "requirements": ["7644-3.4.2.2-14"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=title%20zz%20%22Guide%22" },
+    "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
+    "id": "filter-with-an-invalid-expression-in-brackets",
+    "requirements": ["7644-3.4.2.2-9", "7644-3.4.2.2-8"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=emails%5Btype%20eq%5D" },
+    "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
+    "id": "filter-orders-a-boolean",
+    "requirements": ["7644-3.4.2.2-4", "7644-3.4.2.2-5", "7644-3.4.2.2-6", "7644-3.4.2.2-7"],
+    "conformance": "letter",
+    "request": { "method": "GET", "path": "/Users?filter=active%20gt%20true" },
+    "expected": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
+    "id": "filter-on-a-complex-attribute-without-sub-attribute",
+    "requirements": ["7644-3.4.2.2-12"],
+    "conformance": "deviation",
+    "reason": "The example \"emails co\" of RFC 7644 §3.4.2.2 has no sub-attribute: the comparison uses the \"value\" sub-attribute.",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "emails": [{ "value": "bjensen@example.com" }] } }
+    ],
+    "request": { "method": "GET", "path": "/Users?filter=emails%20co%20%22example.com%22" },
+    "expected": { "status": 200, "body": { "totalResults": 1 } },
+    "letter": { "status": 400, "body": { "scimType": "invalidFilter" } }
+  },
+  {
+    "id": "filter-on-an-undefined-attribute",
+    "requirements": ["7644-3.4.2.1-4"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?filter=unknownAttribute%20pr" },
+    "expected": { "status": 200, "body": { "totalResults": 0 } }
+  },
+  {
+    "id": "sort-defaults-to-ascending",
+    "requirements": ["7644-3.4.2.3-1", "7644-3.4.2.3-2", "7644-3.4.2.3-3"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "jsmith", "displayName": "bob" } },
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "displayName": "Alice" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?sortBy=displayName" },
+    "expected": {
+      "status": 200,
+      "body": { "Resources": [{ "displayName": "Alice" }, { "displayName": "bob" }] }
+    }
+  },
+  {
+    "id": "page-from-a-start-index-below-one",
+    "requirements": ["7644-3.4.2.4-2"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?startIndex=-3" },
+    "expected": { "status": 200, "body": { "startIndex": 1, "itemsPerPage": 1 } }
+  },
+  {
+    "id": "page-with-a-count",
+    "requirements": ["7644-3.4.2.4-3"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } },
+      { "method": "POST", "path": "/Users", "body": { "userName": "jsmith" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?count=1" },
+    "expected": { "status": 200, "body": { "itemsPerPage": 1, "totalResults": 2 } }
+  },
+  {
+    "id": "page-with-a-negative-count",
+    "requirements": ["7644-3.4.2.4-4"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?count=-5" },
+    "expected": { "status": 200, "body": { "itemsPerPage": 0, "totalResults": 1 }, "absent": ["/Resources/0"] }
+  },
+  {
+    "id": "attributes-and-excluded-attributes-are-supported",
+    "requirements": ["7644-3.4.2.5-1", "7644-3.4.2.5-2", "7644-3.4.2.5-4"],
+    "conformance": "letter",
+    "given": [
+      { "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "title": "Guide" } }
+    ],
+    "request": { "method": "GET", "path": "/Users?excludedAttributes=id,title" },
+    "expected": {
+      "status": 200,
+      "body": { "Resources": [{ "id": "user-1" }] },
+      "absent": ["/Resources/0/title"]
+    }
+  }
+]

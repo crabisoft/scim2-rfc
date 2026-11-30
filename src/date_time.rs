@@ -19,7 +19,8 @@ pub(crate) fn parse_date_time(text: &str) -> Option<Timestamp> {
         return None;
     }
     // Not in RFC 7643: a text without an offset is read in UTC, so that the
-    // result does not depend on the time zone of the server.
+    // result does not depend on the time zone of the server (conformance:
+    // date-time-without-offset-in-utc).
     let with_offset = match text.strip_suffix('Z') {
         Some(local) => format!("{local}+00:00"),
         None if has_offset(&text) => text,

@@ -21,6 +21,10 @@ pub(super) fn located(
     header: HeaderName,
 ) -> Response {
     let mut response = scim_json(status, resource);
+    // Not in RFC 7644, which asks to percent-encode URLs (§1.2): the location
+    // holds the id as the store issues it, without encoding, and an id with
+    // a character outside visible ASCII gives no location header
+    // (conformance: create-with-an-id-to-encode).
     if let Ok(location) = HeaderValue::from_str(location) {
         response.headers_mut().insert(header, location);
     }

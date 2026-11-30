@@ -1,0 +1,18 @@
+[
+  {
+    "id": "date-time-without-offset-in-utc",
+    "requirements": [],
+    "conformance": "choice",
+    "reason": "RFC 7643 §2.3.5 does not say how to read a date and time without an offset: it is read in UTC, so that the result does not depend on the time zone of the server.",
+    "tests": ["filter::reads_a_date_time_without_offset_in_utc"]
+  },
+  {
+    "id": "filter-a-boolean-with-a-text",
+    "requirements": [],
+    "conformance": "choice",
+    "reason": "RFC 7644 §3.4.2.2 does not say how to compare a boolean attribute with a text: the text \"true\" or \"false\", whatever its case, stands for the boolean.",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "active": true } }],
+    "request": { "method": "GET", "path": "/Users?filter=active%20eq%20%22True%22" },
+    "expected": { "status": 200, "body": { "totalResults": 1 } }
+  }
+]

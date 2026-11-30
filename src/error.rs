@@ -86,7 +86,10 @@ impl From<&Error> for ScimErrorResponse {
         match error {
             Error::InvalidFilter(_) => Self::new(400, Some(ScimType::InvalidFilter), &detail),
             Error::NotFound(_) => Self::new(404, None, &detail),
-            // The cause can name internal hosts: it stays in the error value, never in the body.
+            // Not in RFC 7644, which asks for descriptive debugging advice
+            // with a 500 (§3.12): the cause can name internal hosts, so it
+            // stays in the error value, never in the body (conformance:
+            // internal-error-without-its-cause).
             Error::Backend(_) => Self::new(500, None, "internal server error"),
             Error::Mutability(_) => Self::new(400, Some(ScimType::Mutability), &detail),
             Error::InvalidValue(_) => Self::new(400, Some(ScimType::InvalidValue), &detail),

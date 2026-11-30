@@ -31,6 +31,9 @@ pub(crate) fn extension_schemas(
 /// Checks the `schemas` attribute that a resource was read with: when present
 /// and not empty, it lists the core schema of the resource.
 pub(crate) fn check_schemas(read: Option<&serde_json::Value>, core: &str) -> Result<(), String> {
+    // Not in RFC 7643, which makes "schemas" REQUIRED (§3): a resource read
+    // without it, or with an empty one, is accepted, and the writer computes
+    // it (conformance: create-without-schemas).
     match read {
         None => Ok(()),
         Some(serde_json::Value::Array(schemas))

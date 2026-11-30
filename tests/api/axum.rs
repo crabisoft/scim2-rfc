@@ -1,154 +1,17 @@
-use std::sync::Mutex;
-
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use scim2_rfc::{
-    AuthenticationScheme, AuthenticationSchemeType, Error, Group, ListQuery, Listed, NfcLowercase,
-    PageSizes, PreparedUser, ResourceDefinition, ResourceId, ResourceType, Schema, SchemaAttribute,
-    SchemaExtension, ScimGroupStore, ScimRouter, ScimUser, ScimUserStore, ServiceProviderConfig,
-    UserNameKey,
+    AuthenticationScheme, AuthenticationSchemeType, NfcLowercase, PageSizes, ResourceDefinition,
+    ResourceType, Schema, SchemaAttribute, SchemaExtension, ScimRouter, ServiceProviderConfig,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+use crate::support::{Groups, Users};
+
 const BASE_URL: &str = "https://example.com/scim/v2";
 const SCIM_JSON: &str = "application/scim+json";
-
-// The stores of an application, written with the public API only.
-#[derive(Default)]
-struct Users(Mutex<Vec<(ScimUser, UserNameKey)>>);
-
-impl ScimUserStore for Users {
-    async fn get(&self, id: &ResourceId) -> Result<Option<ScimUser>, Error> {
-        let users = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        Ok(users
-            .iter()
-            .find(|(user, _)| user.id.as_ref() == Some(id))
-            .map(|(user, _)| user.clone()))
-    }
-
-    async fn list(&self, _: &ListQuery) -> Result<Listed<ScimUser>, Error> {
-        let users = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        Ok(Listed::All(
-            users.iter().map(|(user, _)| user.clone()).collect(),
-        ))
-    }
-
-    async fn create(&self, prepared: PreparedUser) -> Result<ScimUser, Error> {
-        let mut users = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        if users.iter().any(|(_, key)| *key == prepared.user_name_key) {
-            return Err(Error::UniquenessConflict("userName".into()));
-        }
-        let mut user = prepared.user;
-        user.id = Some(ResourceId::parse(&format!("user-{}", users.len() + 1))?);
-        users.push((user.clone(), prepared.user_name_key));
-        Ok(user)
-    }
-
-    async fn replace(&self, id: &ResourceId, prepared: PreparedUser) -> Result<ScimUser, Error> {
-        let mut users = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        let Some((stored, key)) = users
-            .iter_mut()
-            .find(|(user, _)| user.id.as_ref() == Some(id))
-        else {
-            return Err(Error::NotFound(id.as_str().to_owned()));
-        };
-        let mut user = prepared.user;
-        user.id = stored.id.take();
-        *stored = user.clone();
-        *key = prepared.user_name_key;
-        Ok(user)
-    }
-
-    async fn delete(&self, id: &ResourceId) -> Result<(), Error> {
-        let mut users = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        let before = users.len();
-        users.retain(|(user, _)| user.id.as_ref() != Some(id));
-        if users.len() == before {
-            return Err(Error::NotFound(id.as_str().to_owned()));
-        }
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-struct Groups(Mutex<Vec<Group>>);
-
-impl ScimGroupStore for Groups {
-    async fn get(&self, id: &ResourceId) -> Result<Option<Group>, Error> {
-        let groups = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        Ok(groups
-            .iter()
-            .find(|group| group.id.as_ref() == Some(id))
-            .cloned())
-    }
-
-    async fn list(&self, _: &ListQuery) -> Result<Listed<Group>, Error> {
-        let groups = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        Ok(Listed::All(groups.clone()))
-    }
-
-    async fn create(&self, mut group: Group) -> Result<Group, Error> {
-        let mut groups = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        group.id = Some(ResourceId::parse(&format!("group-{}", groups.len() + 1))?);
-        groups.push(group.clone());
-        Ok(group)
-    }
-
-    async fn replace(&self, id: &ResourceId, mut group: Group) -> Result<Group, Error> {
-        let mut groups = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        let Some(stored) = groups
-            .iter_mut()
-            .find(|group| group.id.as_ref() == Some(id))
-        else {
-            return Err(Error::NotFound(id.as_str().to_owned()));
-        };
-        group.id = stored.id.take();
-        *stored = group.clone();
-        Ok(group)
-    }
-
-    async fn delete(&self, id: &ResourceId) -> Result<(), Error> {
-        let mut groups = self
-            .0
-            .lock()
-            .map_err(|_| Error::Backend("poisoned".into()))?;
-        let before = groups.len();
-        groups.retain(|group| group.id.as_ref() != Some(id));
-        if groups.len() == before {
-            return Err(Error::NotFound(id.as_str().to_owned()));
-        }
-        Ok(())
-    }
-}
 
 // The answer of the router to one request.
 struct Answer {

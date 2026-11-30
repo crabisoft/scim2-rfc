@@ -1,0 +1,354 @@
+[
+  {
+    "id": "create-without-schemas",
+    "requirements": [
+      "7643-3-1",
+      "7643-2.1-1"
+    ],
+    "conformance": "deviation",
+    "reason": "A resource read without \"schemas\", or with an empty one, is accepted; the router writes the schemas that the attributes use.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 201,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User"
+        ]
+      }
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidSyntax"
+      }
+    }
+  },
+  {
+    "id": "create-with-a-schema-of-another-resource-type",
+    "requirements": [
+      "7643-3-3"
+    ],
+    "conformance": "deviation",
+    "reason": "A body that lists a schema outside its resource type is accepted, and the schema is ignored (RFC 7644 §3.3 lets a server ignore POSTed content).",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User",
+          "urn:example:params:scim:schemas:extension:badge:2.0:User"
+        ],
+        "userName": "bjensen"
+      }
+    },
+    "expected": {
+      "status": 201,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User"
+        ]
+      }
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidSyntax"
+      }
+    }
+  },
+  {
+    "id": "create-with-a-binary-value-that-is-not-base64",
+    "requirements": [
+      "7643-2.3.6-1",
+      "7643-4.1.2-13"
+    ],
+    "conformance": "deviation",
+    "reason": "Limit: the values of a creation are not checked against the binary type; the store receives them as sent.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "x509Certificates": [
+          {
+            "value": "not base64!"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 201
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  },
+  {
+    "id": "create-with-two-primary-values",
+    "requirements": [
+      "7643-2.4-3"
+    ],
+    "conformance": "deviation",
+    "reason": "Limit: a creation keeps the values as sent, several \"primary\" true values included; a PATCH keeps one.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "emails": [
+          {
+            "value": "a@example.com",
+            "primary": true
+          },
+          {
+            "value": "b@example.com",
+            "primary": true
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 201
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  },
+  {
+    "id": "create-with-a-country-that-is-not-iso-3166",
+    "requirements": [
+      "7643-4.1.2-9"
+    ],
+    "conformance": "deviation",
+    "reason": "Limit: the values of a creation are not checked against their format; the store receives them as sent.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "addresses": [
+          {
+            "locality": "Paris",
+            "country": "France"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 201
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  },
+  {
+    "id": "create-without-user-name",
+    "requirements": [
+      "7643-4.1.1-1",
+      "7643-4.1.1-3"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "displayName": "Babs"
+      }
+    },
+    "expected": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  },
+  {
+    "id": "user-name-is-unique-whatever-its-case",
+    "requirements": [
+      "7643-4.1.1-2",
+      "7643-4.1.1-3"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "BJensen"
+      }
+    },
+    "expected": {
+      "status": 409,
+      "body": {
+        "scimType": "uniqueness"
+      }
+    }
+  },
+  {
+    "id": "password-is-never-returned",
+    "requirements": [
+      "7643-4.1.1-8",
+      "7643-4.1.1-13",
+      "7643-7-12"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "password": "t1meMa$heen"
+      }
+    },
+    "expected": {
+      "status": 201,
+      "absent": [
+        "/password"
+      ]
+    }
+  },
+  {
+    "id": "groups-of-a-user-are-read-only",
+    "requirements": [
+      "7643-4.1.2-12",
+      "7643-7-10"
+    ],
+    "conformance": "letter",
+    "given": [
+      {
+        "method": "POST",
+        "path": "/Users",
+        "body": {
+          "userName": "bjensen"
+        }
+      }
+    ],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:PatchOp"
+        ],
+        "Operations": [
+          {
+            "op": "add",
+            "path": "groups",
+            "value": [
+              {
+                "value": "group-1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 400,
+      "body": {
+        "scimType": "mutability"
+      }
+    }
+  },
+  {
+    "id": "internal-error-without-its-cause",
+    "requirements": [
+      "7644-3.12-6"
+    ],
+    "conformance": "deviation",
+    "store": "failing",
+    "reason": "A 500 answers a fixed detail: the cause can name internal hosts, so it stays in the error value of the application.",
+    "request": {
+      "method": "GET",
+      "path": "/Users/user-1"
+    },
+    "expected": {
+      "status": 500,
+      "body": {
+        "detail": "internal server error"
+      }
+    },
+    "letter": {
+      "status": 500,
+      "body": {
+        "detail": "backend failure: the database at 10.0.0.7 is down"
+      }
+    }
+  },
+  {
+    "id": "list-with-a-count-that-is-not-a-number",
+    "requirements": [
+      "9865-2.1-1"
+    ],
+    "conformance": "letter",
+    "request": {
+      "method": "GET",
+      "path": "/Users?count=ten"
+    },
+    "expected": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  },
+  {
+    "id": "create-with-two-certificates-in-one-value",
+    "requirements": [
+      "7643-4.1.2-14"
+    ],
+    "conformance": "deviation",
+    "reason": "Limit: the crate does not decode certificates; a value that holds two DER sequences is kept as sent.",
+    "request": {
+      "method": "POST",
+      "path": "/Users",
+      "body": {
+        "userName": "bjensen",
+        "x509Certificates": [
+          {
+            "value": "MAAwAA=="
+          }
+        ]
+      }
+    },
+    "expected": {
+      "status": 201,
+      "body": {
+        "x509Certificates": [
+          {
+            "value": "MAAwAA=="
+          }
+        ]
+      }
+    },
+    "letter": {
+      "status": 400,
+      "body": {
+        "scimType": "invalidValue"
+      }
+    }
+  }
+]

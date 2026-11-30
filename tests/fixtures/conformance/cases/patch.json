@@ -1,0 +1,228 @@
+[
+  {
+    "id": "patch-without-the-message-schema",
+    "requirements": ["7644-3.5.2-1", "7644-3.5.2-2"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": { "Operations": [{ "op": "replace", "path": "title", "value": "Guide" }] }
+    },
+    "expected": { "status": 400, "body": { "scimType": "invalidSyntax" } }
+  },
+  {
+    "id": "patch-op-whatever-its-case",
+    "requirements": ["7644-3.5.2-3"],
+    "conformance": "deviation",
+    "reason": "Some clients send \"Replace\" or \"Add\": the op is read whatever its case.",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "Replace", "path": "title", "value": "Guide" }]
+      }
+    },
+    "expected": { "status": 200, "body": { "title": "Guide" } },
+    "letter": { "status": 400, "body": { "scimType": "invalidSyntax" } }
+  },
+  {
+    "id": "patch-remove-without-path",
+    "requirements": ["7644-3.5.2-4"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "remove" }]
+      }
+    },
+    "expected": { "status": 400 }
+  },
+  {
+    "id": "patch-a-read-only-attribute",
+    "requirements": ["7644-3.5.2-6", "7644-3.5.2-7"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "replace", "path": "id", "value": "other" }]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "mutability" } }
+  },
+  {
+    "id": "patch-a-boolean-with-a-text",
+    "requirements": ["7644-3.5.2-5"],
+    "conformance": "deviation",
+    "reason": "Some clients send a boolean as the text \"True\" or \"False\": the text, whatever its case, stands for the boolean.",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "active": true } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "replace", "path": "active", "value": "False" }]
+      }
+    },
+    "expected": { "status": 200, "body": { "active": false } },
+    "letter": { "status": 400, "body": { "scimType": "invalidValue" } }
+  },
+  {
+    "id": "patch-an-extension-attribute",
+    "requirements": ["7644-3.5.2-8", "7644-3.5.2-9"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{
+          "op": "add",
+          "path": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department",
+          "value": "Tour Operations"
+        }]
+      }
+    },
+    "expected": {
+      "status": 200,
+      "body": {
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:User",
+          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
+        ],
+        "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": { "department": "Tour Operations" }
+      }
+    }
+  },
+  {
+    "id": "patch-one-primary-value",
+    "requirements": ["7644-3.5.2-10"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "emails": [{ "value": "a@example.com", "primary": true }] } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "path": "emails", "value": [{ "value": "b@example.com", "primary": true }] }]
+      }
+    },
+    "expected": {
+      "status": 200,
+      "body": { "emails": [{ "value": "a@example.com", "primary": false }, { "value": "b@example.com", "primary": true }] }
+    }
+  },
+  {
+    "id": "patch-answers-200-with-the-resource",
+    "requirements": ["7644-3.5.2-14", "7644-3.5.2-15", "7644-3.5-2"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "displayName": "Babs" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1?attributes=title",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "path": "title", "value": "Guide" }]
+      }
+    },
+    "expected": { "status": 200, "body": { "id": "user-1", "title": "Guide" }, "absent": ["/displayName"] }
+  },
+  {
+    "id": "patch-add-without-value",
+    "requirements": ["7644-3.5.2.1-1"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "path": "title" }]
+      }
+    },
+    "expected": { "status": 400 }
+  },
+  {
+    "id": "patch-add-a-value-already-there",
+    "requirements": ["7644-3.5.2.1-3"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "emails": [{ "value": "a@example.com" }] } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "add", "path": "emails", "value": [{ "value": "a@example.com" }] }]
+      }
+    },
+    "expected": { "status": 200, "body": { "emails": [{ "value": "a@example.com" }] } }
+  },
+  {
+    "id": "patch-remove-the-members-that-the-value-lists",
+    "requirements": ["7644-3.5.2.2-2"],
+    "conformance": "deviation",
+    "reason": "Some clients send a remove of \"members\" with a value that lists the members to remove: only these members are removed.",
+    "given": [{ "method": "POST", "path": "/Groups", "body": { "displayName": "Tour Guides", "members": [{ "value": "user-1" }, { "value": "user-2" }] } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Groups/group-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "remove", "path": "members", "value": [{ "value": "user-1" }] }]
+      }
+    },
+    "expected": { "status": 200, "body": { "members": [{ "value": "user-2" }] } },
+    "letter": { "status": 200, "absent": ["/members"] }
+  },
+  {
+    "id": "patch-replace-an-absent-attribute",
+    "requirements": ["7644-3.5.2.3-2"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen" } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "replace", "path": "title", "value": "Guide" }]
+      }
+    },
+    "expected": { "status": 200, "body": { "title": "Guide" } }
+  },
+  {
+    "id": "patch-replace-with-a-filter-that-matches-nothing",
+    "requirements": ["7644-3.5.2.3-5"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "emails": [{ "value": "a@example.com", "type": "home" }] } }],
+    "request": {
+      "method": "PATCH",
+      "path": "/Users/user-1",
+      "body": {
+        "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+        "Operations": [{ "op": "replace", "path": "emails[type eq \"work\"].value", "value": "w@example.com" }]
+      }
+    },
+    "expected": { "status": 400, "body": { "scimType": "noTarget" } }
+  },
+  {
+    "id": "put-replaces-the-attributes",
+    "requirements": ["7644-3.5-1", "7644-3.5.1-2", "7644-3.5.1-3", "7644-3.5.1-6"],
+    "conformance": "letter",
+    "given": [{ "method": "POST", "path": "/Users", "body": { "userName": "bjensen", "displayName": "Babs" } }],
+    "request": {
+      "method": "PUT",
+      "path": "/Users/user-1",
+      "body": { "userName": "bjensen", "title": "Guide", "id": "other", "meta": { "created": "2001-01-01T00:00:00Z" } }
+    },
+    "expected": { "status": 200, "body": { "id": "user-1", "title": "Guide" }, "absent": ["/displayName", "/meta/created"] }
+  }
+]
