@@ -10,7 +10,6 @@ readme = "README.md"
 keywords = ["scim", "provisioning", "identity", "rfc7644"]
 categories = ["authentication", "web-programming"]
 include = ["src/**", "README.md", "CHANGELOG.md", "LICENSE"]
-publish = false
 
 [package.metadata.docs.rs]
 all-features = true
