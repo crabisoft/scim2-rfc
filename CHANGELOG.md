@@ -3,7 +3,7 @@
 All notable changes to this crate are listed here. The crate follows
 semantic versioning.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-03
 
 The first release. The crate gives the building blocks of a SCIM 2.0
 service provider. Its core does no I/O. It compiles with Rust 1.85 or
