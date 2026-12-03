@@ -17,6 +17,26 @@ pub struct ListResponse<T> {
 
 impl<T> ListResponse<T> {
     /// Creates a page from the total number of matches and the resources of the page.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::ListResponse;
+    /// use serde_json::json;
+    ///
+    /// let page = ListResponse::new(25, 11, vec![json!({"id": "user-11"}), json!({"id": "user-12"})]);
+    /// assert_eq!(
+    ///     serde_json::to_value(&page)?,
+    ///     json!({
+    ///         "schemas": ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+    ///         "totalResults": 25,
+    ///         "startIndex": 11,
+    ///         "itemsPerPage": 2,
+    ///         "Resources": [{"id": "user-11"}, {"id": "user-12"}]
+    ///     })
+    /// );
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
     pub fn new(total_results: u64, start_index: u64, resources: Vec<T>) -> Self {
         Self {
             schemas: [LIST_RESPONSE_SCHEMA],

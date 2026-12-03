@@ -46,6 +46,29 @@ pub enum PasswordChange {
 /// # Errors
 ///
 /// Returns [`Error::InvalidValue`] when the body is not a valid user.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, PasswordChange, ResourceDefinition, UsernameCaseMapped, prepare_user};
+/// use serde_json::json;
+///
+/// let definition = ResourceDefinition::user();
+///
+/// let body = json!({"userName": "bjensen", "password": "t1meMa$heen"});
+/// let prepared = prepare_user(&body, &definition, &UsernameCaseMapped)?;
+/// assert!(prepared.user.password.is_none());
+/// assert!(matches!(prepared.password, PasswordChange::Set(_)));
+///
+/// let body = json!({"userName": "bjensen", "password": null});
+/// let prepared = prepare_user(&body, &definition, &UsernameCaseMapped)?;
+/// assert!(matches!(prepared.password, PasswordChange::Removed));
+///
+/// let body = json!({"displayName": "Babs"});
+/// let error = prepare_user(&body, &definition, &UsernameCaseMapped).unwrap_err();
+/// assert!(matches!(error, Error::InvalidValue(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn prepare_user(
     body: &Value,
     definition: &ResourceDefinition,
@@ -80,6 +103,24 @@ pub fn prepare_user(
 /// # Errors
 ///
 /// Returns [`Error::InvalidValue`] when the body is not a valid group.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, ResourceDefinition, prepare_group};
+/// use serde_json::json;
+///
+/// let definition = ResourceDefinition::group();
+///
+/// let body = json!({"displayName": "Admins", "members": [{"value": "user-1"}]});
+/// let group = prepare_group(&body, &definition)?;
+/// assert!(group.id.is_none());
+///
+/// let body = json!({"members": []});
+/// let error = prepare_group(&body, &definition).unwrap_err();
+/// assert!(matches!(error, Error::InvalidValue(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn prepare_group(body: &Value, definition: &ResourceDefinition) -> Result<Group, Error> {
     read_defined_part(body, definition)
 }

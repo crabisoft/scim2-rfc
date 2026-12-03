@@ -13,6 +13,19 @@ impl ResourceId {
     /// # Errors
     ///
     /// Returns [`Error::InvalidValue`] when the value is empty.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, ResourceId};
+    ///
+    /// let value = ResourceId::parse("2819c223")?;
+    /// assert_eq!(value.as_str(), "2819c223");
+    ///
+    /// let error = ResourceId::parse("").unwrap_err();
+    /// assert!(matches!(error, Error::InvalidValue(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
     pub fn parse(value: &str) -> Result<Self, Error> {
         // RFC 7643 §3.1: an id value is non-empty.
         if value.is_empty() {

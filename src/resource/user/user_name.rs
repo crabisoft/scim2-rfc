@@ -13,6 +13,19 @@ impl UserName {
     /// # Errors
     ///
     /// Returns [`Error::InvalidValue`] when the value is empty.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, UserName};
+    ///
+    /// let value = UserName::parse("bjensen")?;
+    /// assert_eq!(value.as_str(), "bjensen");
+    ///
+    /// let error = UserName::parse("").unwrap_err();
+    /// assert!(matches!(error, Error::InvalidValue(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
     pub fn parse(value: &str) -> Result<Self, Error> {
         // RFC 7643 §4.1.1: each user must include a non-empty userName.
         if value.is_empty() {

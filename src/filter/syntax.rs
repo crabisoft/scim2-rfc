@@ -39,6 +39,19 @@ impl Filter {
     /// # Errors
     ///
     /// Returns [`Error::InvalidFilter`] when the text is not a filter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, Filter};
+    ///
+    /// let filter = Filter::parse(r#"userName eq "bjensen" and not (active eq false)"#)?;
+    /// assert!(matches!(filter, Filter::And(..)));
+    ///
+    /// let error = Filter::parse(r#"userName eq "bjensen"#).unwrap_err();
+    /// assert!(matches!(error, Error::InvalidFilter(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
     pub fn parse(text: &str) -> Result<Self, Error> {
         super::parser::filter(text)
     }

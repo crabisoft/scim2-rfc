@@ -10,6 +10,26 @@ use crate::{AttributeType, Schema, SchemaAttribute, UserName, UserNameComparison
 impl Filter {
     /// Returns whether a resource matches the filter. `core` and `extensions`
     /// are the schemas of the resource.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Filter, ResourceDefinition};
+    /// use serde_json::json;
+    ///
+    /// let users = ResourceDefinition::user();
+    /// let user = json!({
+    ///     "userName": "bjensen",
+    ///     "emails": [{"value": "bjensen@example.com", "type": "work"}]
+    /// });
+    ///
+    /// let filter = Filter::parse(r#"emails co "EXAMPLE.COM""#)?;
+    /// assert!(filter.matches(&user, users.core(), users.extensions()));
+    ///
+    /// let filter = Filter::parse(r#"emails[type eq "home"]"#)?;
+    /// assert!(!filter.matches(&user, users.core(), users.extensions()));
+    /// # Ok::<(), scim2_rfc::Error>(())
+    /// ```
     pub fn matches(&self, resource: &Value, core: &Schema, extensions: &[Schema]) -> bool {
         self.evaluate(resource, core, extensions, None)
     }
@@ -80,6 +100,22 @@ impl Filter {
     /// does, but compares each `userName` value through `comparison`
     /// ([RFC 7644 §5]): every operator compares the keys of the two values,
     /// and a value that `comparison` refuses matches nothing.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Filter, ResourceDefinition, UsernameCaseMapped};
+    /// use serde_json::json;
+    ///
+    /// let users = ResourceDefinition::user();
+    /// // The first letter is a fullwidth "b" (U+FF42).
+    /// let user = json!({"userName": "\u{ff42}jensen"});
+    /// let filter = Filter::parse(r#"userName eq "bjensen""#)?;
+    ///
+    /// assert!(!filter.matches(&user, users.core(), users.extensions()));
+    /// assert!(filter.matches_with(&user, users.core(), users.extensions(), &UsernameCaseMapped));
+    /// # Ok::<(), scim2_rfc::Error>(())
+    /// ```
     ///
     /// [RFC 7644 §5]: https://www.rfc-editor.org/rfc/rfc7644#section-5
     pub fn matches_with(

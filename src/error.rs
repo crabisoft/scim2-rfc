@@ -1,4 +1,22 @@
 /// An error of a SCIM operation.
+///
+/// A [`ScimErrorResponse`] made from an error gives the HTTP status and the
+/// SCIM error type of the response.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, ScimErrorResponse};
+///
+/// let error = Error::UniquenessConflict("bjensen".into());
+/// let response = ScimErrorResponse::from(&error);
+/// assert_eq!(response.status(), 409);
+///
+/// let body = serde_json::to_value(&response)?;
+/// assert_eq!(body["status"], "409");
+/// assert_eq!(body["scimType"], "uniqueness");
+/// # Ok::<(), serde_json::Error>(())
+/// ```
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
@@ -65,6 +83,23 @@ pub struct ScimErrorResponse {
 
 impl ScimErrorResponse {
     /// Creates the error body for an HTTP status.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::ScimErrorResponse;
+    ///
+    /// let response = ScimErrorResponse::new(404, None, "no user with this id");
+    /// assert_eq!(
+    ///     serde_json::to_value(&response)?,
+    ///     serde_json::json!({
+    ///         "schemas": ["urn:ietf:params:scim:api:messages:2.0:Error"],
+    ///         "status": "404",
+    ///         "detail": "no user with this id"
+    ///     })
+    /// );
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
     pub fn new(status: u16, scim_type: Option<ScimType>, detail: &str) -> Self {
         Self {
             schemas: [ERROR_SCHEMA],

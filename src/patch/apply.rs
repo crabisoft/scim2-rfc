@@ -15,6 +15,31 @@ impl PatchRequest {
     ///
     /// Returns the error of the first operation that cannot apply.
     ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, PatchRequest, ResourceDefinition};
+    /// use serde_json::json;
+    ///
+    /// let users = ResourceDefinition::user();
+    /// let user = json!({"id": "2819c223", "userName": "bjensen", "active": true});
+    ///
+    /// let patch = PatchRequest::try_from(json!({
+    ///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    ///     "Operations": [{"op": "add", "path": "name.givenName", "value": "Barbara"}]
+    /// }))?;
+    /// let patched = patch.apply(&user, users.core(), users.extensions())?;
+    /// assert_eq!(patched["name"]["givenName"], "Barbara");
+    ///
+    /// let patch = PatchRequest::try_from(json!({
+    ///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+    ///     "Operations": [{"op": "remove", "path": "userName"}]
+    /// }))?;
+    /// let error = patch.apply(&user, users.core(), users.extensions()).unwrap_err();
+    /// assert!(matches!(error, Error::Mutability(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
+    ///
     /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
     pub fn apply(
         &self,

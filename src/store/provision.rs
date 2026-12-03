@@ -17,6 +17,32 @@ use crate::{
 ///
 /// Returns the error of [`crate::prepare_group`] or of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// use scim2_rfc::{Error, ResourceDefinition, create_group};
+/// use serde_json::json;
+///
+/// // `Groups` is the group store of the application.
+/// let groups = Groups::new();
+/// let definition = ResourceDefinition::group();
+///
+/// let body = json!({"displayName": "Admins"});
+/// let group = create_group(&groups, &body, &definition).await?;
+/// assert_eq!(group.id.map(|id| id.as_str().to_owned()), Some("group-1".into()));
+///
+/// let body = json!({"members": []});
+/// let error = create_group(&groups, &body, &definition).await.unwrap_err();
+/// assert!(matches!(error, Error::InvalidValue(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.3]: https://www.rfc-editor.org/rfc/rfc7644#section-3.3
 pub async fn create_group(
     store: &impl ScimGroupStore,
@@ -40,6 +66,36 @@ pub async fn create_group(
 /// changes an immutable value, and the error of [`crate::prepare_group`]
 /// or of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, create_group};
+/// # let groups = Groups::new();
+/// # let definition = ResourceDefinition::group();
+/// # let body = serde_json::json!({"displayName": "Admins"});
+/// # let id = create_group(&groups, &body, &definition).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, ResourceId, replace_group};
+/// use serde_json::json;
+///
+/// // `groups` is the group store of the application. It holds the group
+/// // "Admins", with the id `id`. `definition` is
+/// // `ResourceDefinition::group()`.
+/// let body = json!({"displayName": "Administrators"});
+/// let group = replace_group(&groups, &id, &body, &definition).await?;
+/// assert_eq!(serde_json::to_value(&group)?["displayName"], "Administrators");
+///
+/// let unknown = ResourceId::parse("group-99")?;
+/// let error = replace_group(&groups, &unknown, &body, &definition).await.unwrap_err();
+/// assert!(matches!(error, Error::NotFound(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.5.1]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1
 pub async fn replace_group(
     store: &impl ScimGroupStore,
@@ -62,6 +118,31 @@ pub async fn replace_group(
 /// Returns [`Error::NotFound`] when the store has no group with this `id`,
 /// or the error of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, create_group};
+/// # let groups = Groups::new();
+/// # let definition = ResourceDefinition::group();
+/// # let body = serde_json::json!({"displayName": "Admins"});
+/// # let id = create_group(&groups, &body, &definition).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, delete_group, get_group};
+///
+/// // `groups` is the group store of the application. It holds the group
+/// // "Admins", with the id `id`. `definition` is
+/// // `ResourceDefinition::group()`.
+/// delete_group(&groups, &id).await?;
+/// assert!(matches!(get_group(&groups, &id).await, Err(Error::NotFound(_))));
+/// assert!(matches!(delete_group(&groups, &id).await, Err(Error::NotFound(_))));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.6]: https://www.rfc-editor.org/rfc/rfc7644#section-3.6
 pub async fn delete_group(store: &impl ScimGroupStore, id: &ResourceId) -> Result<(), Error> {
     store.delete(id).await
@@ -76,6 +157,42 @@ pub async fn delete_group(store: &impl ScimGroupStore, id: &ResourceId) -> Resul
 /// Returns [`Error::NotFound`] when the store has no group with this `id`,
 /// the error of [`PatchRequest::apply`] or of [`crate::prepare_group`], or
 /// the error of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, create_group};
+/// # let groups = Groups::new();
+/// # let definition = ResourceDefinition::group();
+/// # let body = serde_json::json!({"displayName": "Admins"});
+/// # let id = create_group(&groups, &body, &definition).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, PatchRequest, patch_group};
+/// use serde_json::json;
+///
+/// // `groups` is the group store of the application. It holds the group
+/// // "Admins", with the id `id`. `definition` is
+/// // `ResourceDefinition::group()`.
+/// let patch = PatchRequest::try_from(json!({
+///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+///     "Operations": [{"op": "add", "path": "members", "value": [{"value": "user-1"}]}]
+/// }))?;
+/// let group = patch_group(&groups, &id, &patch, &definition).await?;
+/// assert_eq!(serde_json::to_value(&group)?["members"][0]["value"], "user-1");
+///
+/// let patch = PatchRequest::try_from(json!({
+///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+///     "Operations": [{"op": "remove", "path": "displayName"}]
+/// }))?;
+/// let error = patch_group(&groups, &id, &patch, &definition).await.unwrap_err();
+/// assert!(matches!(error, Error::Mutability(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
 pub async fn patch_group(
@@ -101,6 +218,37 @@ pub async fn patch_group(
 ///
 /// Returns the error of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// use scim2_rfc::{ListQuery, PageQuery, PageSizes, ResourceDefinition};
+/// use scim2_rfc::{UsernameCaseMapped, create_group, list_groups};
+/// use serde_json::json;
+///
+/// // `Groups` is the group store of the application.
+/// let groups = Groups::new();
+/// let definition = ResourceDefinition::group();
+/// for name in ["Admins", "Sales"] {
+///     create_group(&groups, &json!({"displayName": name}), &definition).await?;
+/// }
+///
+/// let page = PageQuery::new(None, None, PageSizes::new(100, 1000));
+/// let filter = r#"displayName sw "adm""#;
+/// let query = ListQuery::new(Some(filter), None, None, page, &definition, &UsernameCaseMapped)?;
+/// let response = list_groups(&groups, &query, &definition).await?;
+///
+/// let response = serde_json::to_value(&response)?;
+/// assert_eq!(response["totalResults"], 1);
+/// assert_eq!(response["Resources"][0]["displayName"], "Admins");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.4.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
 pub async fn list_groups(
     store: &impl ScimGroupStore,
@@ -121,6 +269,34 @@ pub async fn list_groups(
 /// Returns [`Error::NotFound`] when the store has no group with this `id`,
 /// or the error of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, create_group};
+/// # let groups = Groups::new();
+/// # let definition = ResourceDefinition::group();
+/// # let body = serde_json::json!({"displayName": "Admins"});
+/// # let id = create_group(&groups, &body, &definition).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, ResourceId, get_group};
+///
+/// // `groups` is the group store of the application. It holds the group
+/// // "Admins", with the id `id`. `definition` is
+/// // `ResourceDefinition::group()`.
+/// let group = get_group(&groups, &id).await?;
+/// assert_eq!(serde_json::to_value(&group)?["displayName"], "Admins");
+///
+/// let unknown = ResourceId::parse("group-99")?;
+/// let error = get_group(&groups, &unknown).await.unwrap_err();
+/// assert!(matches!(error, Error::NotFound(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.4.1]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.1
 pub async fn get_group(store: &impl ScimGroupStore, id: &ResourceId) -> Result<Group, Error> {
     store
@@ -135,6 +311,33 @@ pub async fn get_group(store: &impl ScimGroupStore, id: &ResourceId) -> Result<G
 /// # Errors
 ///
 /// Returns the error of [`crate::prepare_user`] or of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// use scim2_rfc::{Error, ResourceDefinition, UsernameCaseMapped, create_user};
+/// use serde_json::json;
+///
+/// // `Users` is the user store of the application.
+/// let users = Users::new();
+/// let definition = ResourceDefinition::user();
+///
+/// let body = json!({"userName": "bjensen", "password": "t1meMa$heen"});
+/// let user = create_user(&users, &body, &definition, &UsernameCaseMapped).await?;
+/// assert_eq!(user.id.map(|id| id.as_str().to_owned()), Some("user-1".into()));
+/// assert!(user.password.is_none());
+///
+/// let body = json!({"userName": "BJensen"});
+/// let error = create_user(&users, &body, &definition, &UsernameCaseMapped).await.unwrap_err();
+/// assert!(matches!(error, Error::UniquenessConflict(_)));
+/// # Ok::<(), Error>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.3]: https://www.rfc-editor.org/rfc/rfc7644#section-3.3
 pub async fn create_user(
@@ -155,6 +358,38 @@ pub async fn create_user(
 /// # Errors
 ///
 /// Returns the error of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// use scim2_rfc::{ListQuery, PageQuery, PageSizes, ResourceDefinition};
+/// use scim2_rfc::{UsernameCaseMapped, create_user, list_users};
+/// use serde_json::json;
+///
+/// // `Users` is the user store of the application.
+/// let users = Users::new();
+/// let definition = ResourceDefinition::user();
+/// for user_name in ["bjensen", "jsmith"] {
+///     let body = json!({"userName": user_name});
+///     create_user(&users, &body, &definition, &UsernameCaseMapped).await?;
+/// }
+///
+/// let page = PageQuery::new(None, None, PageSizes::new(100, 1000));
+/// let filter = r#"userName eq "BJENSEN""#;
+/// let query = ListQuery::new(Some(filter), None, None, page, &definition, &UsernameCaseMapped)?;
+/// let response = list_users(&users, &query, &definition, &UsernameCaseMapped).await?;
+///
+/// let response = serde_json::to_value(&response)?;
+/// assert_eq!(response["totalResults"], 1);
+/// assert_eq!(response["Resources"][0]["userName"], "bjensen");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.4.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.2
 pub async fn list_users(
@@ -245,6 +480,34 @@ fn page_of<T: serde::Serialize>(
 /// Returns [`Error::NotFound`] when the store has no user with this `id`,
 /// or the error of the store.
 ///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, UsernameCaseMapped, create_user};
+/// # let users = Users::new();
+/// # let definition = ResourceDefinition::user();
+/// # let body = serde_json::json!({"userName": "bjensen", "displayName": "Babs"});
+/// # let id = create_user(&users, &body, &definition, &UsernameCaseMapped).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, ResourceId, get_user};
+///
+/// // `users` is the user store of the application. It holds the user
+/// // "bjensen", with the display name "Babs" and the id `id`. `definition`
+/// // is `ResourceDefinition::user()`.
+/// let user = get_user(&users, &id).await?;
+/// assert_eq!(serde_json::to_value(&user)?["userName"], "bjensen");
+///
+/// let unknown = ResourceId::parse("user-99")?;
+/// let error = get_user(&users, &unknown).await.unwrap_err();
+/// assert!(matches!(error, Error::NotFound(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
+///
 /// [RFC 7644 §3.4.1]: https://www.rfc-editor.org/rfc/rfc7644#section-3.4.1
 pub async fn get_user(store: &impl ScimUserStore, id: &ResourceId) -> Result<ScimUser, Error> {
     store
@@ -261,6 +524,38 @@ pub async fn get_user(store: &impl ScimUserStore, id: &ResourceId) -> Result<Sci
 /// Returns [`Error::NotFound`] when the store has no user with this `id`:
 /// a PUT never creates a user. Returns the error of
 /// [`crate::prepare_user`] or of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, UsernameCaseMapped, create_user};
+/// # let users = Users::new();
+/// # let definition = ResourceDefinition::user();
+/// # let body = serde_json::json!({"userName": "bjensen", "displayName": "Babs"});
+/// # let id = create_user(&users, &body, &definition, &UsernameCaseMapped).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, ResourceId, replace_user};
+/// use serde_json::json;
+///
+/// // `users` is the user store of the application. It holds the user
+/// // "bjensen", with the display name "Babs" and the id `id`. `definition`
+/// // is `ResourceDefinition::user()`.
+/// let body = json!({"userName": "bjensen", "title": "Manager"});
+/// let user = replace_user(&users, &id, &body, &definition, &UsernameCaseMapped).await?;
+/// let user = serde_json::to_value(&user)?;
+/// assert_eq!(user["title"], "Manager");
+/// assert!(user.get("displayName").is_none());
+///
+/// let unknown = ResourceId::parse("user-99")?;
+/// let error = replace_user(&users, &unknown, &body, &definition, &UsernameCaseMapped).await.unwrap_err();
+/// assert!(matches!(error, Error::NotFound(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.5.1]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.1
 pub async fn replace_user(
@@ -287,6 +582,42 @@ pub async fn replace_user(
 /// Returns [`Error::NotFound`] when the store has no user with this `id`,
 /// the error of [`PatchRequest::apply`] or of [`crate::prepare_user`], or
 /// the error of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, UsernameCaseMapped, create_user};
+/// # let users = Users::new();
+/// # let definition = ResourceDefinition::user();
+/// # let body = serde_json::json!({"userName": "bjensen", "displayName": "Babs"});
+/// # let id = create_user(&users, &body, &definition, &UsernameCaseMapped).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, PatchRequest, patch_user};
+/// use serde_json::json;
+///
+/// // `users` is the user store of the application. It holds the user
+/// // "bjensen", with the display name "Babs" and the id `id`. `definition`
+/// // is `ResourceDefinition::user()`.
+/// let patch = PatchRequest::try_from(json!({
+///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+///     "Operations": [{"op": "replace", "path": "displayName", "value": "Barbara"}]
+/// }))?;
+/// let user = patch_user(&users, &id, &patch, &definition, &UsernameCaseMapped).await?;
+/// assert_eq!(serde_json::to_value(&user)?["displayName"], "Barbara");
+///
+/// let patch = PatchRequest::try_from(json!({
+///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+///     "Operations": [{"op": "remove", "path": "userName"}]
+/// }))?;
+/// let error = patch_user(&users, &id, &patch, &definition, &UsernameCaseMapped).await.unwrap_err();
+/// assert!(matches!(error, Error::Mutability(_)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
 pub async fn patch_user(
@@ -333,6 +664,31 @@ fn targets_the_password(operation: &PatchOperation, core: &Schema) -> bool {
 ///
 /// Returns [`Error::NotFound`] when the store has no user with this `id`,
 /// or the error of the store.
+///
+/// # Examples
+///
+/// ```
+/// # include!("doctest_stores.rs");
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+/// # use scim2_rfc::{ResourceDefinition, UsernameCaseMapped, create_user};
+/// # let users = Users::new();
+/// # let definition = ResourceDefinition::user();
+/// # let body = serde_json::json!({"userName": "bjensen", "displayName": "Babs"});
+/// # let id = create_user(&users, &body, &definition, &UsernameCaseMapped).await?.id.ok_or("no id")?;
+/// use scim2_rfc::{Error, delete_user, get_user};
+///
+/// // `users` is the user store of the application. It holds the user
+/// // "bjensen", with the display name "Babs" and the id `id`. `definition`
+/// // is `ResourceDefinition::user()`.
+/// delete_user(&users, &id).await?;
+/// assert!(matches!(get_user(&users, &id).await, Err(Error::NotFound(_))));
+/// assert!(matches!(delete_user(&users, &id).await, Err(Error::NotFound(_))));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// # })?;
+/// # Ok(())
+/// # }
+/// ```
 ///
 /// [RFC 7644 §3.6]: https://www.rfc-editor.org/rfc/rfc7644#section-3.6
 pub async fn delete_user(store: &impl ScimUserStore, id: &ResourceId) -> Result<(), Error> {

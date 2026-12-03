@@ -12,6 +12,21 @@ impl Filter {
     /// Returns [`Error::InvalidFilter`] when the filter compares an attribute in a
     /// way that its type does not allow, such as a `dateTime` attribute with a
     /// text that is not a date and a time.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, Filter, ResourceDefinition};
+    ///
+    /// let users = ResourceDefinition::user();
+    /// let filter = Filter::parse(r#"meta.created gt "2025-01-01T00:00:00Z""#)?;
+    /// assert!(filter.check(users.core(), users.extensions()).is_ok());
+    ///
+    /// let filter = Filter::parse(r#"meta.created gt "yesterday""#)?;
+    /// let error = filter.check(users.core(), users.extensions()).unwrap_err();
+    /// assert!(matches!(error, Error::InvalidFilter(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
     pub fn check(self, core: &Schema, extensions: &[Schema]) -> Result<Self, Error> {
         let checker = Checker {
             core,
@@ -29,6 +44,20 @@ impl Filter {
     ///
     /// Returns [`Error::InvalidFilter`] when the filter names an unknown attribute,
     /// or compares an attribute in a way that its type does not allow.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use scim2_rfc::{Error, Filter, ResourceDefinition};
+    ///
+    /// let users = ResourceDefinition::user();
+    /// let filter = Filter::parse(r#"shoeSize eq "42""#)?;
+    /// assert!(filter.clone().check(users.core(), users.extensions()).is_ok());
+    ///
+    /// let error = filter.check_strict(users.core(), users.extensions()).unwrap_err();
+    /// assert!(matches!(error, Error::InvalidFilter(_)));
+    /// # Ok::<(), Error>(())
+    /// ```
     pub fn check_strict(self, core: &Schema, extensions: &[Schema]) -> Result<Self, Error> {
         let checker = Checker {
             core,

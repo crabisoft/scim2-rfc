@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "SCIM 2.0 (RFC 7643, RFC 7644) resources, filters and PATCH engine"
 license = "Apache-2.0"
+repository = "https://github.com/crabisoft/scim2-rfc"
 readme = "README.md"
 keywords = ["scim", "provisioning", "identity", "rfc7644"]
 categories = ["authentication", "web-programming"]

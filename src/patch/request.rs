@@ -8,6 +8,25 @@ const PATCH_OP_SCHEMA: &str = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
 /// A PATCH request: the operations to apply to a resource, in order
 /// ([RFC 7644 §3.5.2]).
 ///
+/// A request comes from the JSON body of a PATCH, with `try_from`.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, PatchRequest, PatchVerb};
+/// use serde_json::json;
+///
+/// let patch = PatchRequest::try_from(json!({
+///     "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+///     "Operations": [{"op": "Replace", "path": "active", "value": false}]
+/// }))?;
+/// assert_eq!(patch.operations[0].verb, PatchVerb::Replace);
+///
+/// let error = PatchRequest::try_from(json!({"Operations": []})).unwrap_err();
+/// assert!(matches!(error, Error::InvalidPatch(_)));
+/// # Ok::<(), Error>(())
+/// ```
+///
 /// [RFC 7644 §3.5.2]: https://www.rfc-editor.org/rfc/rfc7644#section-3.5.2
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]

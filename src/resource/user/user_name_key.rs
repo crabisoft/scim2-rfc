@@ -30,6 +30,28 @@ impl std::fmt::Debug for UserNameKey {
 }
 
 /// A rule that gives the comparison key of a user name.
+///
+/// The crate gives two rules: [`UsernameCaseMapped`] and [`NfcLowercase`].
+/// An application can write its own.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, UserName, UserNameComparison, UserNameKey};
+///
+/// /// Compares the user names in ASCII lower case.
+/// struct AsciiLowercase;
+///
+/// impl UserNameComparison for AsciiLowercase {
+///     fn key(&self, user_name: &UserName) -> Result<UserNameKey, Error> {
+///         Ok(UserNameKey::new(user_name.as_str().to_ascii_lowercase()))
+///     }
+/// }
+///
+/// let key = AsciiLowercase.key(&UserName::parse("BJensen")?)?;
+/// assert_eq!(key.as_str(), "bjensen");
+/// # Ok::<(), Error>(())
+/// ```
 pub trait UserNameComparison {
     /// Returns the comparison key of a user name.
     ///
@@ -47,6 +69,19 @@ impl<T: UserNameComparison + ?Sized> UserNameComparison for Box<T> {
 
 /// The `UsernameCaseMapped` profile of PRECIS ([RFC 8265 §3.3]), which
 /// [RFC 7644 §5] requires for user names.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, UserName, UserNameComparison, UsernameCaseMapped};
+///
+/// let key = UsernameCaseMapped.key(&UserName::parse("BJensen")?)?;
+/// assert_eq!(key.as_str(), "bjensen");
+///
+/// let error = UsernameCaseMapped.key(&UserName::parse("Barbara Jensen")?).unwrap_err();
+/// assert!(matches!(error, Error::InvalidValue(_)));
+/// # Ok::<(), Error>(())
+/// ```
 ///
 /// [RFC 7644 §5]: https://www.rfc-editor.org/rfc/rfc7644#section-5
 /// [RFC 8265 §3.3]: https://www.rfc-editor.org/rfc/rfc8265#section-3.3
@@ -66,6 +101,16 @@ impl UserNameComparison for UsernameCaseMapped {
 /// name. It does not apply the PRECIS rules of [RFC 7644 §5]: use it when
 /// the clients send user names that [`UsernameCaseMapped`] refuses, such as
 /// names with spaces.
+///
+/// # Examples
+///
+/// ```
+/// use scim2_rfc::{Error, NfcLowercase, UserName, UserNameComparison};
+///
+/// let key = NfcLowercase.key(&UserName::parse("Barbara Jensen")?)?;
+/// assert_eq!(key.as_str(), "barbara jensen");
+/// # Ok::<(), Error>(())
+/// ```
 ///
 /// [RFC 7644 §5]: https://www.rfc-editor.org/rfc/rfc7644#section-5
 #[derive(Debug, Clone, Copy, Default)]
